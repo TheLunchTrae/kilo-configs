@@ -61,7 +61,7 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   only for its gateway providers or when a search provider flag is set. The tool sends queries to a hosted search
   service and follows the default `allow` rule.
 - Keep provider/model identifiers, variants, and permission order unchanged.
-  Direct `openai/` and `anthropic/` identifiers do not become Kilo Gateway identifiers.
+  Direct `anthropic/` identifiers do not become Kilo Gateway identifiers.
   Account access and model availability require a separate user-side check.
   Every agent names an `anthropic/` model directly, so the Anthropic provider must be connected; there is no fallback.
 - Kilo forcibly denies tools for `summary`, `compaction`, and `title`.
@@ -95,8 +95,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Keep personal JSON and JSONC configs free of explanatory code comments.
 - Preserve provider/model choices unless explicitly requested. Inspect installed dependencies and current native
   behavior before changing runtime assumptions. Do not infer loading or permissions from JSON parsing alone.
-- Preserve system edit approval, title/compaction `options.reasoningEffort`, the global Task denial,
-  ordered shell rules, and secret Read guards. Agent permissions append to global rules; the last matching rule wins.
+- Preserve system edit approval, title/compaction `variant`, the global Task denial, ordered shell rules,
+  and secret Read guards. Agent permissions append to global rules; the last matching rule wins.
 - Keep object-valued permissions in object form across global defaults, JSON agent overrides, and agent frontmatter.
   Use `edit: { "*": allow }` in YAML to override `"edit": { "*": "ask" }`; do not use `edit: allow`.
 - Keep Kilo's built-in shell default `ask` and permitted helper allows.

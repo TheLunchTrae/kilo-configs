@@ -382,9 +382,6 @@
     "compaction": {
       "model": "anthropic/claude-sonnet-5-5",
       "variant": "medium",
-      "options": {
-        "reasoningEffort": "medium"
-      },
       "permission": {
         "edit": {
           "*": "ask"
@@ -394,9 +391,6 @@
     "title": {
       "model": "anthropic/claude-haiku-5-5",
       "variant": "low",
-      "options": {
-        "reasoningEffort": "low"
-      },
       "permission": {
         "edit": {
           "*": "ask"
