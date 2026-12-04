@@ -24,19 +24,14 @@ Use Kilo configuration and state paths. Preserve published API identifiers that 
   Kilo resolves ordinary relative reference paths against the work project, not this configuration directory.
   For custom XDG or configuration directories, set this reference to the actual absolute directory.
 - Local guards read `KILO_COMMENT_GUARD` and `KILO_SCRUB_ENV_ALLOW`. They do not read the retired OpenCode variables.
-- Do not migrate or delete existing sessions, credentials, bookmarks, or saved profile selections as part of setup.
+- Do not migrate or delete existing sessions, credentials, or bookmarks as part of setup.
 - Preserve the Windows Git Bash path in `shell`. Other platforms must select an installed shell before use.
 
 ### Lunchbox plugin packages
 
-Model Profiles, Prompt Composer, and Tool Inspector use their Kilo packages.
-None of them reads OpenCode directories or `OPENCODE_*` variables.
+Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does not read OpenCode directories or
+`OPENCODE_*` variables. Model Profiles and Prompt Composer are retired: do not register them again.
 
-- Model Profiles reads `models.jsonc` from `KILO_CONFIG_DIR`, else the Kilo XDG configuration directory.
-  The default installation therefore needs no `configFile` option. Set it only for a models file in another place.
-- Prompt Composer discovers `prompts/` in the Kilo XDG configuration directory, project `.kilocode` and `.kilo`
-  directories, the same directories under the home directory, and `KILO_CONFIG_DIR` when set.
-  It takes no plugin options.
 - Kilo installs each npm plugin specifier once into `$XDG_CACHE_HOME/kilo/packages/<specifier>`
   (else `~/.cache/kilo/packages/`) and does not refresh it. The plugin cache refresh under Plugin contracts removes
   an outdated range install, so the next start installs the newest matching release.
@@ -65,15 +60,15 @@ None of them reads OpenCode directories or `OPENCODE_*` variables.
 - `web_search: true` supplies the native `websearch` tool for direct providers. Without it, Kilo supplies the tool
   only for its gateway providers or when a search provider flag is set. The tool sends queries to a hosted search
   service and follows the default `allow` rule.
-- Keep provider/model identifiers, profiles, variants, and permission order unchanged.
+- Keep provider/model identifiers, variants, and permission order unchanged.
   Direct `openai/` and `anthropic/` identifiers do not become Kilo Gateway identifiers.
   Account access and model availability require a separate user-side check.
+  Every agent names an `anthropic/` model directly, so the Anthropic provider must be connected; there is no fallback.
 - Kilo forcibly denies tools for `summary`, `compaction`, and `title`.
   Their retained `edit: { "*": ask }` settings express the source policy but do not override that native restriction.
   Kilo also enforces a read-only shell allowlist for `explore`.
-- `modelRef`, `models.jsonc`, and `{{include:...}}` are plugin contracts, not native Kilo features.
-  Confirm loaded agents and expanded prompts before relying on their effective models or shared instructions.
-  A successful JSON parse does not prove that a plugin loaded or an include expanded.
+- Set models natively with `model` and `variant`. Do not add `modelRef`, `models.jsonc`, or `{{include:...}}`;
+  they were plugin contracts, not native Kilo features.
 - Local server plugins use Kilo's published plugin API.
   Use the pinned `@kilocode/plugin` and `@kilocode/sdk` packages for local server and TUI integrations.
   Keep helper modules and auto-discovery placement intact.
@@ -94,11 +89,10 @@ None of them reads OpenCode directories or `OPENCODE_*` variables.
 
 ## Configuration and prompts
 
-- Native agent files own prompts, modes, colors, `modelRef`, and custom agent permissions.
-  `kilo.jsonc` owns the main settings, built-in agent settings and permissions, and complete global permission block.
-  Keep starter allows, explicit denies, and permanent approvals in that file.
+- Native agent files own prompts, modes, colors, `model`, `variant`, and custom agent permissions.
+  `kilo.jsonc` owns the main settings, built-in agent settings, models, and permissions, and the complete global
+  permission block. Keep starter allows, explicit denies, and permanent approvals in that file.
   Keep personal JSON and JSONC configs free of explanatory code comments.
-  `models.jsonc` owns model refs, profiles, and refs for built-in agents.
 - Preserve provider/model choices unless explicitly requested. Inspect installed dependencies and current native
   behavior before changing runtime assumptions. Do not infer loading or permissions from JSON parsing alone.
 - Preserve system edit approval, title/compaction `options.reasoningEffort`, the global Task denial,
@@ -132,33 +126,24 @@ None of them reads OpenCode directories or `OPENCODE_*` variables.
   Verify transitive reachability and both routes without granting tools to make a check pass.
 - Skills are native `skills/<name>/SKILL.md` files with discoverable descriptions. Load stack guidance only for
   relevant work. Do not recreate language personas, automatic stage fan-out, or universal response envelopes.
-- Use Prompt Composer for shared implementation/review fragments. Includes belong explicitly in agent/command bodies.
+- Shared implementation and review guidance is written directly into each agent and skill body that uses it:
+  implementation guidance in `agents/code.md` and `skills/verification-tests/SKILL.md`, and reviewer standards,
+  review target, and review criteria in both reviewer agents and `skills/test-audit/SKILL.md`.
+  Keep these copies consistent when one changes.
   Conditional references remain under the hidden `agent-references` reference in `references/agent/`.
-  Verify moved-file consumers and includes during migrations; hidden visibility grants no permission.
-- Skill includes expand only through the native `skill` tool, not raw reads or skill-derived slash commands.
-  Keep required references and fragments with standalone skills. Skills cannot override role or authorization limits.
+  Verify moved-file consumers during migrations; hidden visibility grants no permission.
+- Keep required references with standalone skills. Skills cannot override role or authorization limits.
 - Kilo loads global instructions for task sessions; children do not inherit parent role prompts.
   Built-ins without authored prompts must retain native fallback prompts.
 - Keep utility commands in the selected role. `/test-audit` explicitly invokes a fresh reviewer subtask.
   Preserve `$ARGUMENTS`, the native `/resume` selector, and `/resume-work` handoff behavior.
-- Register Model Profiles and Prompt Composer once each in both server/TUI lists, in that order.
-  Register Tool Inspector once, in the TUI list only; it has no server entrypoint.
+- Register Tool Inspector once, in the TUI list only; it has no server entrypoint.
   Kilo installs npm plugins from these lists; do not add them to `package.json`.
-  Use the same specifier for each package in both lists. The `models.jsonc` `$schema` uses the published
-  Model Profiles schema at `@latest` for IDE validation.
-  Keep runtime metadata out of provider request options. Model Profiles removes `modelRef` before Kilo builds
-  agents; do not add other plugin-only agent keys. Do not add compatibility layers for removed roles.
-- `/model-config` saves defaults only or a named profile per worktree, outside `models.jsonc`.
-  `KILO_MODEL_PROFILE` overrides the saved choice; with neither, `defaultProfile` applies. A profile that
-  `models.jsonc` does not define falls through to the next source. A profile overrides only the refs it names;
-  `system` and `title` stay on defaults.
-  A ref whose model no connected provider offers falls back to the model Kilo would use without the ref.
-  Model Profiles rereads `models.jsonc` when Kilo loads a project. Restart the server after editing prompts or
-  native files. Existing sessions may retain model selections.
+  Keep runtime metadata out of provider request options; do not add plugin-only agent keys.
+  Do not add compatibility layers for removed roles.
+- Restart the server after editing prompts or native files. Existing sessions may retain model selections.
 - `/tools` is read-only. It omits MCP tools, and its agent access lists omit hidden agents such as `compaction`
   and `title`.
-- `/view-prompts` is read-only, shows full loaded agents/commands, and does not expose full model context or skills.
-  Inspect loaded text and diagnostics after restart; host hook errors can leave unresolved includes.
 - Keep GitHub/Playwright MCP typed and disabled without credential interpolation. Do not inspect secrets for verification.
 
 ## Plugin tooling
@@ -185,10 +170,10 @@ Kilo native installation supports x64 Linux/Windows. Source TUI activation needs
 Set `npm_config_cache` to a writable task-local directory when necessary.
 
 Test only what lives in this repository: `plugins/`, `extensions/`, their native loading, and `kilo.jsonc` policy.
-Never test npm-installed or other third-party plugins here, including Model Profiles, Tool Inspector,
-and Prompt Composer. Do not add unit or native tests that load, configure, or assert their behavior,
-and do not install them as dependencies to make such tests possible. Their behavior belongs in their owning
-repositories. Native fixtures load only local plugins and extensions.
+Never test npm-installed or other third-party plugins here, including Tool Inspector.
+Do not add unit or native tests that load, configure, or assert their behavior,
+and do not install them as dependencies to make such tests possible.
+Their behavior belongs in their owning repositories. Native fixtures load only local plugins and extensions.
 Do not add unit or native snapshot assertions for personal config shapes, fixed agent names/counts, model inventories,
 or exact permission maps. Use ad hoc reference and permission inspection during migrations.
 Report native loading separately from model-assisted execution.
@@ -224,7 +209,7 @@ blocks only leaks. Comment detection is heuristic, not a parser.
 
 `plugins/plugin-cache-refresh.ts` works around Kilo caching each npm plugin spec in
 `<XDG cache>/kilo/packages/<name>@<spec>` with no expiry, so a dist-tag such as `@latest` or a range such as `^0.3.2`
-keeps its first install. The Lunchbox ranges above therefore need this plugin to pick up releases.
+keeps its first install. The Tool Inspector range above therefore needs this plugin to pick up releases.
 Once per process, in the background, it checks each cached tag or range install against the registry.
 A range resolves as npm-pick-manifest does: `latest` when it satisfies the range and is published, not deprecated,
 and compatible with the running Node version; otherwise the best-ranked satisfying version.
@@ -235,7 +220,7 @@ About 3 seconds after startup, it removes outdated entries and shows a toast ask
 removal out of the TUI's own plugin loading. A reload reinstalls the files but keeps the loaded modules, so only a
 restart loads the new versions. The process hosting the server, such as the Kilo daemon, needs a restart too.
 Removal while running is safe only for plugins that import all their code at load and read no files from their
-package folder later. The Lunchbox packages meet this; check any other plugin before using a tag or range for it.
+package folder later. Tool Inspector meets this; check any other plugin before using a tag or range for it.
 Removal skips an entry whose installed version changed since the check, and renames an entry before deleting it.
 Registry settings come only from `~/.npmrc`, the file these machines use: `registry`, `@scope:registry`, and
 per-registry `_authToken` or `_auth`. Credentials go only to their matching registry, without following redirects.

@@ -1,10 +1,9 @@
 {
   "$schema": "https://app.kilo.ai/config.json",
-  "plugin": ["@lunchbox-labs/kilo-model-profiles@^0.3.3", "@lunchbox-labs/kilo-prompt-composer@^0.3.2"],
   "shell": "C:/Program Files/Git/bin/bash.exe",
   "disabled_providers": ["opencode"],
-  "model": "openai/gpt-6-astra",
-  "small_model": "openai/gpt-6-luna",
+  "model": "anthropic/claude-opus-5-5",
+  "small_model": "anthropic/claude-haiku-5-5",
   "subagent_depth": 1,
   "web_search": true,
   "references": {
@@ -332,6 +331,8 @@
       }
     },
     "plan": {
+      "model": "anthropic/claude-opus-5-5",
+      "variant": "high",
       "permission": {
         "task": {
           "explore": "allow"
@@ -348,6 +349,8 @@
       "disable": true
     },
     "general": {
+      "model": "anthropic/claude-sonnet-5-5",
+      "variant": "medium",
       "color": "#8AF793",
       "permission": {
         "edit": {
@@ -357,6 +360,8 @@
       }
     },
     "explore": {
+      "model": "anthropic/claude-haiku-5-5",
+      "variant": "medium",
       "color": "#8AEEF7",
       "permission": {
         "edit": {
@@ -366,6 +371,8 @@
       }
     },
     "summary": {
+      "model": "anthropic/claude-sonnet-5-5",
+      "variant": "medium",
       "permission": {
         "edit": {
           "*": "ask"
@@ -373,6 +380,8 @@
       }
     },
     "compaction": {
+      "model": "anthropic/claude-sonnet-5-5",
+      "variant": "medium",
       "options": {
         "reasoningEffort": "medium"
       },
@@ -383,6 +392,8 @@
       }
     },
     "title": {
+      "model": "anthropic/claude-haiku-5-5",
+      "variant": "low",
       "options": {
         "reasoningEffort": "low"
       },
