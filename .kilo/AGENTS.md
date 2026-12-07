@@ -241,3 +241,4 @@ Use two spaces for YAML indentation. Keep skill bodies concise without weakening
 Before adapting third-party text, inspect the source and license. Required notices belong in `notices/` with covered
 files identified in the README. Keep the root license separate and include notices with standalone distributions.
 Do not add licenses merely for general ideas or independently authored guidance.
+The owner's own repositories are not third-party sources. Do not add notices for the owner's work copied from them.
