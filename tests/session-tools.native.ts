@@ -31,7 +31,6 @@ test('Kilo TUI activates session inspection panels from source', { timeout: 90_0
   const project = join(root, 'project');
   await mkdir(config, { recursive: true });
   await mkdir(project);
-  assert.equal(spawnSync('git', ['init', '-b', 'main'], { cwd: project }).status, 0);
   await cp(join(repository, 'extensions'), join(config, 'extensions'), { recursive: true });
   // Real copies prevent the host installer from mutating the checkout's dependencies.
   await cp(await realpath(join(repository, 'node_modules')), join(config, 'node_modules'), { recursive: true });
