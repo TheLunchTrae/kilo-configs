@@ -115,8 +115,7 @@ requirements.
 ## Shell Safety
 
 Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
-development commands. `rm` without options can delete files without a prompt. Before you run `rm`, apply the first
-rule in the list below.
+development commands.
 The configuration denies shell substitutes for dedicated tools and retains destructive-command denies.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
@@ -124,7 +123,8 @@ When a step needs one, give the user the exact command and its effect, and wait.
 configuration blocks.
 
 - Commands that delete files or directories, other than files the task created inside the worktree. This includes
-  `rm -r`, `git clean`, `find -delete`, and `xargs rm`.
+  `rm -r`, `git clean`, `find -delete`, and `xargs rm`. `rm` without options can delete files without a prompt.
+  Apply this rule before each `rm` command.
 - Commands that discard uncommitted work, such as `git reset --hard`, `git checkout` or `git restore` on worktree
   paths, `git stash drop`, `git stash clear`, and forced branch switches.
 - Commands that rewrite or remove pushed history, such as force pushes, pushes that delete branches or tags,
