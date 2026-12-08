@@ -238,6 +238,9 @@ Leave existing bookmark data untouched. Do not add workflow-stage tracking to th
 Read `@agent-references/asd-ste100.md`; apply repository rules first. Use LF, readable Markdown, and 120-character
 lines except indivisible URLs or literals. Preserve code, paths, identifiers, uncertainty, and requirement strength.
 Use two spaces for YAML indentation. Keep skill bodies concise without weakening safeguards.
+
 Before adapting third-party text, inspect the source and license. Required notices belong in `notices/` with covered
 files identified in the README. Keep the root license separate and include notices with standalone distributions.
 Do not add licenses merely for general ideas or independently authored guidance.
+Text that the user wrote is not third-party text, also when it is copied from another of the user's repositories.
+Apply the rules above to third-party text in the user's repositories too.
