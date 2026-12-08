@@ -107,8 +107,11 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Deny shell substitutes for the native read, grep, glob, edit, and web tools. Keep native tools available.
   Preserve helper use such as `head`, `tail`, and output-processing pipelines. Reuse built-in allows when possible.
   Keep explicit destructive-command denies after allows. Permanent approvals save additional allows in global config.
-  `rm *` allows plain deletion only. Its exceptions ask for options in any position and for `$` or backtick
-  expansions. Options can request recursive deletion, and Kilo's external-directory check skips expanded paths.
+  `rm *` allows plain deletion. Its exceptions ask for unquoted options after a space, in any position, and for `$`
+  or backtick expansions. Options can request recursive deletion. Kilo's external-directory check skips expanded
+  paths, ANSI-C strings, leading globs, and relative paths after a `cd` to an expanded directory.
+  These rules target ordinary commands, not obfuscation. Quoted, escaped, and brace-expanded options run without a
+  prompt. More `rm` rules would not close that route, because `npx *` and `bunx *` already run arbitrary code.
   Root `AGENTS.md` Shell Safety lists commands agents must not run without specific approval.
   Agents run project scripts through the shell, so `shell.env` scrubbing covers them.
   Do not set rules that match a Kilo default.

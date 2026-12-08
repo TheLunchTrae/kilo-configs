@@ -115,7 +115,8 @@ requirements.
 ## Shell Safety
 
 Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
-development commands. `rm` without options deletes project files without a prompt. Apply the deletion rule below first.
+development commands. `rm` without options can delete files without a prompt. Before you run `rm`, apply the first
+rule in the list below.
 The configuration denies shell substitutes for dedicated tools and retains destructive-command denies.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
