@@ -122,6 +122,7 @@
       "git --no-pager show *": "allow",
       "git --no-pager stash list *": "allow",
       "git --no-pager status *": "allow",
+      "git -c core.quotepath=false diff *": "allow",
       "git blame *": "allow",
       "git branch *": "allow",
       "git cat-file *": "allow",
