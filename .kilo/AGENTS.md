@@ -104,9 +104,19 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Add generally safe commands only when authorized. Prefer simple prefixes such as `git status *` over flag variants.
   Use a command boundary for short helper names: `comm *` must not allow `command <program>`.
   Keep `git diff *` separate from `git difftool`, which can execute custom commands.
+  `git -c core.quotepath=false diff *` matches the diff commands in Kilo's `/review` prompt. Do not allow `git -c *`.
+  A `-c` override such as `core.pager`, `diff.external`, or an alias that starts with `!` can run any command.
   Deny shell substitutes for the native read, grep, glob, edit, and web tools. Keep native tools available.
   Preserve helper use such as `head`, `tail`, and output-processing pipelines. Reuse built-in allows when possible.
   Keep explicit destructive-command denies after allows. Permanent approvals save additional allows in global config.
+  `rm *` allows plain deletion. Its exceptions ask for unquoted options after a space, in any position, and for `$`
+  or backtick expansions. Kilo's shell permission patterns render `$'...'` as `_'...'`, so those exceptions miss it.
+  Options can request recursive deletion. Kilo's external-directory check skips expanded paths, ANSI-C strings, and
+  leading globs. It treats `~+`, `~-`, `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded
+  directory as project paths. It allows Kilo's temporary and tool-output directories without a prompt. It also allows
+  discovered skill directories outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`.
+  These rules target ordinary commands, not obfuscation. Quoted, escaped, and brace-expanded options run without a
+  prompt. More `rm` rules would not close that route, because `npx *` and `bunx *` already run arbitrary code.
   Root `AGENTS.md` Shell Safety lists commands agents must not run without specific approval.
   Agents run project scripts through the shell, so `shell.env` scrubbing covers them.
   Do not set rules that match a Kilo default.
