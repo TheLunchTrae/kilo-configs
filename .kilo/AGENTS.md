@@ -155,8 +155,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Keep these copies consistent when one changes.
   Conditional references remain under the hidden `agent-references` reference in `references/agent/`.
   Keep a reference only for guidance that is read rarely. Guidance that every agent needs lives in root `AGENTS.md`,
-  such as Coding Standards. Guidance with one consumer lives in that prompt, such as delegation and completion in
-  the primary agent. A procedure with a clear trigger and several consumers is a skill, such as `testing-standards`.
+  such as Coding Standards. Guidance with one main consumer lives in that prompt, such as delegation and completion in
+  the primary agent. The `delivery` skill carries its own short copy of the completion checks. A procedure with a clear trigger and several consumers is a skill, such as `testing-standards`.
   Verify moved-file consumers during migrations; hidden visibility grants no permission.
 - Keep required references with standalone skills. Skills cannot override role or authorization limits.
 - Kilo loads global instructions for task sessions; children do not inherit parent role prompts.

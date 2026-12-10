@@ -28,6 +28,8 @@ Keep detailed evidence in the issue. Follow an applicable repository template wi
 
 ## Check the final head
 
+Compare the final diff with the authorized outcome and non-goals. Report unexpected changes and unresolved scope.
+Report PASS, FAIL, BLOCKED, and SKIP accurately. Accepted verification exclusions never count as passes.
 Use the existing independent review workflow.
 Have a separate reviewer inspect the final changes and supported fixes. Later changes need review of the affected scope.
 Before marking ready, verify the remote head matches the reviewed source, refresh affected checks,
