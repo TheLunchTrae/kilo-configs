@@ -107,6 +107,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `git -c core.quotepath=false diff *` matches the diff commands in Kilo's `/review` prompt. Do not allow `git -c *`.
   A `-c` override such as `core.pager`, `diff.external`, or an alias that starts with `!` can run any command.
   Deny shell substitutes for the native read, grep, glob, edit, and web tools. Keep native tools available.
+  Root `AGENTS.md` prefers the native tools and permits scripts and pipelines when those tools fit the work poorly.
+  A script that is not allowed above asks for approval. Do not add interpreter allows such as `python *` or `node *`.
   Preserve helper use such as `head`, `tail`, and output-processing pipelines. Reuse built-in allows when possible.
   Keep explicit destructive-command denies after allows. Permanent approvals save additional allows in global config.
   `rm *` allows plain deletion. Its exceptions ask for unquoted options after a space, in any position, and for `$`

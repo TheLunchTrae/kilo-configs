@@ -160,42 +160,38 @@ Apply this policy to every task, including exploration, implementation, review, 
 
 ### Dedicated tools
 
-Always use available dedicated tools for the operations they support, matched to each tool's documented capability.
+Prefer the dedicated tools for the operations in this table. Permission rules, the secret-path guards, and the
+comment guard apply to these tools, and the user can review their calls more easily than shell output.
 Names can differ between hosts; the names below identify the corresponding Kilo tools:
 
-| Operation | Use this tool | Do not use shell substitutes |
+| Operation | Preferred tool | Shell commands that the configuration denies |
 | --- | --- | --- |
 | Read complete files or list directories | `read` | `cat`, `less`, `ls`, `dir`, `tree` |
 | Find file paths | `glob` | `find`, `fd`, `fdfind`, shell `glob` |
 | Search file contents | `grep` | Shell `grep`, `egrep`, `fgrep`, `rg`, `ag`, `ack`, `git grep` |
 | Search file contents on Windows | `grep` | `findstr`, `Select-String` |
-| Create or modify files | `write`, `edit`, `apply_patch` | `sed`, `awk`, `tee`, `>`, `>>` |
-| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget`, `Invoke-WebRequest` |
+| Create or modify files | `write`, `edit`, `apply_patch` | `sed`, `awk`, `tee`, `touch` |
+| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` |
 
-Shell helpers such as `head`, `tail`, `wc`, `sort`, `cut`, and `jq` may inspect excerpts or process command output.
-Pipelines of permitted commands and helpers are allowed, such as `git log --oneline | head -n 20`.
-Do not use helpers to replace dedicated search, edit, or web tools. Secret-access restrictions still apply.
-
-The table gives examples, not an exhaustive list; the restriction applies to the operation, not just the command name.
-The `grep` tool is distinct from the shell command with the same name. The table does not prohibit authorized build,
-test, or Git commands; the project-command policy below still applies.
-
+The `grep` tool is distinct from the shell command with the same name. The denied commands are a configured
+boundary, so do not try other spellings of them. Shell helpers such as `head`, `tail`, `wc`, `sort`, `cut`, and `jq`
+can inspect excerpts and process command output, such as `git log --oneline | head -n 20`.
 Use enabled dedicated service tools for supported integrations, within each tool's permissions and limits.
-An equivalent dedicated tool must remain within the same role, scope, and permission boundaries.
-Tool-name differences do not authorize shell or script substitutes or new execution mechanisms.
-Use these tools even when they are slower or need more calls and manual work: narrow searches, page through reads,
-and make individual edits. Speed, convenience, batching, output truncation, and tool limits are not exceptions.
 
-### Prohibited shortcuts
+### Scripts and pipelines
 
-- NEVER create or execute ad hoc scripts or inline code for task inspection, extraction, file changes, or verification.
-  Never use scripts or prohibited shell commands to replace dedicated file reads, searches, or edits.
-- Do not use interpreter one-liners, heredocs, shell loops, temporary helper files, aliases, or indirect execution
-  for these operations. Do not use pipelines to bypass this policy.
-- The prohibition applies to Bash, Python, Node.js, PowerShell, Ruby, PHP, and other shells and runtimes.
-  Examples include `python -c`, `node -e`, `ruby -e`, `php -r`, and `bash -c`.
-- If permitted tools cannot complete an operation, stop that operation and report the limitation.
-  Do not invent a script fallback.
+Choose the mechanism that fits the work. One read, search, or edit is a dedicated-tool call. A short script,
+an interpreter one-liner, or a shell pipeline is appropriate when the dedicated tools fit poorly. Examples are
+aggregating or transforming data across many files, processing structured data, applying one mechanical change at
+many locations, and reproducing a behavior. Many slow manual calls are a reason to script the operation.
+
+- Role, scope, permission, approval, secret-access, and shell safety rules apply to everything a script does.
+  A read-only role does not change files through a script. A script does not read a path that the `read` tool denies.
+- Shell commands outside the configured allows ask the user for approval. That prompt is the approval step.
+  Describe what the script does so the user can decide. If the user denies it, do not get the same result another way.
+- File changes from a script skip the comment guard and the edit preview. Inspect the resulting diff.
+- Remove temporary script files that the task created, unless they are a requested deliverable.
+- If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables
 
@@ -203,10 +199,8 @@ Standard build, test, lint, formatter, static-analysis, documentation-generation
 within the agent's role, permissions, and required approvals. Use existing project scripts only for their established
 purpose. Run scripts declared in `package.json`, `composer.json`, or a Makefile through the shell with the project's
 own runner, such as `npm run <script>`, `pnpm <script>`, `composer <script>`, or `make <target>`.
-Never use these commands or scripts as substitutes for dedicated tools.
 
 Implement requested application code, tests, and project scripts with the editing tools when authorized.
-Do not create helper files merely to reclassify a prohibited shortcut as an existing project script or deliverable.
 
 # Security
 
@@ -250,11 +244,12 @@ and infrastructure changes within the assigned scope and permissions.
 
 ## Verification before reference
 
-- Before referencing paths, classes, methods, functions, types, database tables, columns, or API endpoints,
-  verify their existence by search or file read. Prior session knowledge is unreliable.
-- Before using library, package, or framework features, verify availability in dependency files
+- Names recalled from memory or an earlier session can be stale or wrong. Before a claim, plan, or change depends on
+  a path, class, method, function, type, database table, column, or API endpoint, confirm it in the current source.
+  Evidence from this session for the same source state needs no repeated check.
+- Before using library, package, or framework features, confirm availability in dependency files
   (package.json, composer.json, *.csproj, requirements.txt, go.mod, Cargo.toml, or equivalent).
-- Check referenced dependencies' installed versions. Consult documentation for those versions.
+  Consult documentation for the installed versions.
 
 ## When uncertain
 
