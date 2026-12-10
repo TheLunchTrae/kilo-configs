@@ -187,9 +187,12 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 
 - Role, scope, permission, approval, secret-access, and shell safety rules apply to everything a script does.
   A read-only role does not change files through a script. A script does not read a path that the `read` tool denies.
-- Shell commands outside the configured allows ask the user for approval. That prompt is the approval step.
-  Describe what the script does so the user can decide. If the user denies it, do not get the same result another way.
-- File changes from a script skip the comment guard and the edit preview. Inspect the resulting diff.
+- Commands outside the configured allows ask the user for approval. Some runners, such as `bun`, `npx`, and
+  `go run`, are allowed and do not ask. Before running a script, state what it does. These rules apply whether or
+  not a prompt appears. If the user denies the script, do not get the same result another way.
+- For actions that Shell Safety lists, get that specific approval first.
+- File changes from a shell command or a script skip the `edit` permission and the comment guard.
+  Inspect the resulting diff.
 - Remove temporary script files that the task created, unless they are a requested deliverable.
 - If no permitted mechanism can complete an operation, report the limitation.
 
@@ -249,7 +252,7 @@ and infrastructure changes within the assigned scope and permissions.
   Evidence from this session for the same source state needs no repeated check.
 - Before using library, package, or framework features, confirm availability in dependency files
   (package.json, composer.json, *.csproj, requirements.txt, go.mod, Cargo.toml, or equivalent).
-  Consult documentation for the installed versions.
+  Check the installed versions and consult documentation for them.
 
 ## When uncertain
 
