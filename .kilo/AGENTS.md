@@ -106,9 +106,15 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Keep `git diff *` separate from `git difftool`, which can execute custom commands.
   `git -c core.quotepath=false diff *` matches the diff commands in Kilo's `/review` prompt. Do not allow `git -c *`.
   A `-c` override such as `core.pager`, `diff.external`, or an alias that starts with `!` can run any command.
-  Deny shell substitutes for the native edit and web tools: `sed`, the `awk` variants, `tee`, `touch`, `curl`, and
-  `wget`. Do not deny shell reads and searches. Kilo allows `cat`, `less`, `ls`, `tree`, `grep`, `rg`, and `ag` by
-  default and asks for their environment-file reads; other readers such as `find` ask. Keep native tools available.
+  Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
+  `wget`. `sed *` and `awk *` are allowed as text filters. Their in-place denies match `-i`, a short-option group
+  that ends in `i` such as `-ni`, `--in-place`, and `inplace`. Longer option groups, the `sed` `w` command, and
+  `awk` output redirection are not matched. `curl` to `localhost` or `127.0.0.1` asks, so an agent can check a local
+  server. Those two rules follow the `curl *` deny because the last match wins. Keep them at `ask`, not `allow`:
+  the patterns also match other hosts whose URL contains those words.
+  Do not deny shell reads and searches. Kilo allows `cat`, `less`, `ls`, `tree`, `grep`, `rg`, and `ag` by default
+  and asks for their environment-file reads. `find *` is allowed, and its delete, execute, and file-output actions
+  ask. Keep native tools available.
   Root `AGENTS.md` prefers the native tools and permits scripts and pipelines when those tools fit the work poorly.
   A script run through an interpreter that is not allowed above asks for approval. `bun *`, `npx *`, `bunx *`,
   `go run *`, and `mise x *` already run scripts without one. Do not add allows such as `python *` or `node *`.
@@ -129,8 +135,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   rules than an allowlist of subcommands. Put broad allows before their exceptions. Use a scoped allowlist when it
   needs fewer rules or the exceptions cannot express the required boundaries. Preserve task authorization and safety
   requirements. Add a rule only when it changes behavior; never restate a default or an inherited rule.
-- Read-only agents inherit the global shell policy. Their prompts forbid commands that change files, Git state, or
-  remote services.
+- Read-only agents inherit the global shell policy. Their prompts forbid commands that change source files, Git
+  state, or remote services. Reviewers and the planner can run existing tests and checks.
   Root `AGENTS.md` prefers the native `read`, `grep`, and `glob` tools for file reads, listings, and searches.
   Native read-only modes retain their stricter shell ceilings.
 - The native `code` agent is the primary integrator. Planner/reviewers are read-only leaves. Built-in general is an

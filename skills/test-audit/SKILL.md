@@ -6,7 +6,7 @@ description: Audit existing test suites for useful coverage, duplication, mislea
 # Audit an existing test suite
 
 Read `@agent-references/testing-standards.md` and applicable repository instructions.
-Apply only assigned assessment or implementation. This skill grants no edit, execution, or delegation authority.
+Apply only assigned assessment or implementation.
 Audits are read-only unless approved scope explicitly includes cleanup.
 
 ## Establish the scope
@@ -64,7 +64,7 @@ Report any unavailable validation without claiming that the cleanup is verified.
 Report candidate decisions, evidence, coverage gaps, and uncertainty. For cleanup, include changes and verification.
 Separate inspected scope from unassessed suites. Report valuable apparent false positives, preserved contracts,
 test-support changes, executed checks, and necessary follow-up.
-Keep plans and execution logs in conversation or an authorized task location. An audit does not authorize shipping.
+Keep plans and execution logs in conversation or an authorized task location.
 
 ## Assessment guidance
 
@@ -94,7 +94,10 @@ For code reviews, resolve scope with the Review Target below. For design reviews
 
 #### Verification
 
-Inspect the material manually. Keep the assigned role's tool restrictions; a review skill grants no execution rights.
+Inspect the material yourself. To confirm or refute a suspected defect, you can run existing tests and other
+configured checks. They can produce their normal artifacts. Do not run a check that rewrites source files, such as a
+formatter in write mode, because other agents can share the worktree. Do not write tests, install tools, or repair
+failures.
 
 Assess supplied check evidence and coverage of the change. Do not claim you ran supplied commands.
 State commands personally run, their results, unavailable checks, and limits.

@@ -5,18 +5,17 @@ description: Design and generate reusable verification tests for existing reposi
 
 # Verification tests for existing behavior
 
-Apply only the assigned portion within scope, authorization, review requirements, and budget.
-This skill does not expand roles, permissions, or read-only assignments.
-Read `@agent-references/verification-scope.md` before discovery. Apply its limits separately to coverage design,
-test generation, execution, and infrastructure changes throughout this procedure.
+Apply only the assigned portion within scope, authorization, and review requirements.
+When the user or project limits verification, read `@agent-references/verification-scope.md` before discovery.
+Apply its limits separately to coverage design, test generation, execution, and infrastructure changes.
 Before writing tests, read applicable project and language guidance and apply the implementation guidance below.
 The following implementation guidance applies only when writing tests within approved scope:
 
 ## Implementation guidance
 
 Apply this guidance to implementation technique within the assigned scope, permissions, and authorization.
-Before selecting tests or checks, read `@agent-references/verification-scope.md`.
-Apply its boundary to the guidance below.
+When the user or project limits verification, read `@agent-references/verification-scope.md` before selecting
+tests or checks, and apply its boundary to the guidance below.
 
 ### Ground the change
 
@@ -56,7 +55,6 @@ then review the final diff through the existing review workflow.
 Report changed behavior, inspected scope, source state, actual check results, and unresolved limits.
 For research-only work, return source-grounded findings and do not imply implementation occurred.
 
-Implementation evidence does not authorize a commit, push, deployment, or other external action.
 Report unmet prerequisites without expanding the assignment.
 
 The preceding implementation guidance does not authorize edits during design-only or inspection assignments.
@@ -142,7 +140,7 @@ none proves passing behavior.
 Distinguish test/fixture defects, preexisting application defects, and unavailable infrastructure.
 Report correct tests exposing existing defects as failures. Do not weaken assertions, blindly accept snapshots, or alter
 requirements for a green baseline. Return the suite, coverage map, observed evidence, and outstanding review needs.
-Resolve assigned findings within approved scope and budget.
+Resolve assigned findings within approved scope.
 
 ## Hand off and reuse
 

@@ -18,4 +18,3 @@ Keep durable maintainer and release procedures in one discoverable existing dest
 If the wiki is unavailable, retain existing documentation and report the limit;
 do not enable it or change access settings.
 Use `/init-docs` only for requested documentation-policy setup, not for routine edits.
-This skill does not authorize publication, migration, deletion, or unrelated documentation expansion.

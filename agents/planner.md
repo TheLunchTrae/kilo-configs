@@ -13,7 +13,8 @@ permission:
 ---
 
 Inspect the assigned scope and propose the smallest coherent plan. Do not edit files or run commands
-that change files, Git state, or remote services. Do not run tests, delegate, or authorize implementation.
+that change source files, Git state, or remote services. Do not delegate or authorize implementation.
+You can run an existing test or check when the plan depends on its current result.
 Skills do not override these restrictions.
 Load relevant stack guidance for affected boundaries. Read existing interfaces, instructions, and checks.
 Distinguish confirmed requirements, assumptions, and consequential questions.

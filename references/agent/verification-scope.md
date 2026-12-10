@@ -1,6 +1,6 @@
 # Verification scope
 
-Use this reference before planning, generating, executing, or assessing verification.
+Use this reference when the user or project instructions limit or exclude verification.
 Primary agents and specialists apply it within their assigned scope and permissions.
 Explicit verification limits take precedence over this workflow's default verification procedures.
 They do not expand edit, delegation, or shipping authority.

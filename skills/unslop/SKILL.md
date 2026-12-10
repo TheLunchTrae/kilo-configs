@@ -12,8 +12,7 @@ not a preferred visual fashion. Keep distinctive choices that work.
 
 ## Bound the work
 
-Use this procedure within the current role, request, and permissions. Loading it does not authorize edits, purchases,
-installation, publication, or changes to the product's capabilities.
+Use this procedure within the current role, request, and permissions.
 
 - For a review, return findings and proposed changes without editing.
 - For a copy request, work on text and its immediate presentation. Do not redesign the screen.

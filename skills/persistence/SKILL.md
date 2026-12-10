@@ -24,4 +24,4 @@ entities, and migration conventions. Provider and major-version differences matt
 - Pause for unresolved authorization or security design in raw SQL, tenant filters, mass assignment,
   connection construction, or sensitive-value conversion. Request independent security review for high-risk changes.
 
-Report provider-specific gaps and actual checks; the skill does not authorize database operations or expand a role.
+Report provider-specific gaps and actual checks.

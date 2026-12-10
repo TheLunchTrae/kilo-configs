@@ -1,9 +1,9 @@
 # Project learning
 
 Assess explicitly requested failure prevention, evidenced recurring mistakes, or repeated attempts stopped by a blocker.
-Primary agents and specialists use available evidence within their task, role, stopping conditions, and remaining
-budget. Do not delay required immediate reporting to complete this assessment.
-Apply `@agent-references/verification-scope.md`. An accepted verification limitation alone is not a recurring mistake
+Primary agents and specialists use available evidence within their task, role, and stopping conditions.
+Do not delay required immediate reporting to complete this assessment.
+An accepted verification limitation alone is not a recurring mistake
 or a reason to propose verification infrastructure. Preserve separately evidenced failures and defects.
 
 ## Assess the cause and prevention
@@ -23,8 +23,7 @@ or a reason to propose verification infrastructure. Preserve separately evidence
 ## Report within the assigned scope
 
 Return diagnosis, evidence, proposed prevention, and verification in the existing response format.
-Report unassigned changes and unresolved decisions as follow-up. This procedure does not authorize edits,
-delegation, additional retries, scope expansion, or shipping. Existing authorization remains valid for its stated scope.
+Report unassigned changes and unresolved decisions as follow-up.
 
 Keep approved project lessons in the work project's existing documentation.
 Do not save task-process files without authorization or put project lessons in global configuration.

@@ -109,14 +109,19 @@ requirements.
   and reference loads without asking again. Honor applicable authorization carried with delegated assignments.
 - Require specific approval for destructive or hard-to-reverse actions: dropping data, discarding unrelated changes,
   rewriting published history, or broad deletion. Approved cleanup covers its routine removals.
-- If a command or tool call is denied, stop and report what you were trying to do.
+- If the user declines an approval prompt, stop that action and report what you were trying to do.
   Do not get the same result through another command, tool, or agent.
+- If the configuration denies a command, do not rephrase it to pass. When the command only stands in for a
+  dedicated tool, such as a shell edit or a web request, use that tool and continue. Otherwise report the limit and
+  continue the work that does not depend on it.
+- If a guard blocks a call, such as the secret-path guard or the comment guard, do not work around it.
+  Correct the call or report the limit.
 
 ## Shell Safety
 
 Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
 development commands.
-The configuration denies shell substitutes for the edit and web tools and retains destructive-command denies.
+The configuration denies in-place shell edits and web requests and retains destructive-command denies.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
@@ -169,15 +174,17 @@ Names can differ between hosts; the names below identify the corresponding Kilo 
 | Read complete files or list directories | `read` | `cat`, `less`, `ls`, `tree` |
 | Find file paths | `glob` | `find`, `fd` |
 | Search file contents | `grep` | Shell `grep`, `rg`, `ag`, `git grep` |
-| Create or modify files | `write`, `edit`, `apply_patch` | `sed`, `awk`, `tee`, `touch` (denied) |
+| Create or modify files | `write`, `edit`, `apply_patch` | `sed -i`, in-place `awk`, `tee`, `touch` (denied) |
 | Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` (denied) |
 
 The `grep` tool is distinct from the shell command with the same name. Shell reads and searches are available for
 work that the dedicated tools fit poorly, such as a search inside a pipeline. Some of them ask for approval.
-The secret-access rule in Shell Safety applies to them. The configuration denies the shell equivalents of the edit
-and web tools. That denial is a configured boundary, so do not try other spellings of those commands.
-Shell helpers such as `head`, `tail`, `wc`, `sort`, `cut`, and `jq` can inspect excerpts and process command output,
-such as `git log --oneline | head -n 20`.
+The secret-access rule in Shell Safety applies to them. The configuration denies the shell commands marked in the
+table. Use the dedicated tool in their place. `sed` and `awk` remain available as text filters, such as
+`git log --oneline | awk '{print $1}'`, like the helpers `head`, `tail`, `wc`, `sort`, `cut`, and `jq`.
+`curl` to `localhost` or `127.0.0.1` asks for approval, for checks against a local server.
+A role can have a narrower shell policy than this section describes. For example, the `explore` agent permits only
+single read-only commands, with no pipelines, command chains, or scripts. Use the dedicated tools there.
 Use enabled dedicated service tools for supported integrations, within each tool's permissions and limits.
 
 ### Scripts and pipelines
@@ -243,9 +250,9 @@ Implement requested application code, tests, and project scripts with the editin
 
 ## Verification Boundaries
 
-Read `@agent-references/verification-scope.md` when establishing task constraints and before planning, generating,
-executing, or assessing verification. Apply its separate limits on discovery, test generation, check execution,
-and infrastructure changes within the assigned scope and permissions.
+Without a stated limit, use verification proportionate to the change. When the user or project instructions limit
+or exclude verification, such as test generation, check execution, or infrastructure changes, read
+`@agent-references/verification-scope.md` and apply its limits within the assigned scope and permissions.
 
 ## Verification before reference
 
@@ -259,6 +266,7 @@ and infrastructure changes within the assigned scope and permissions.
 ## When uncertain
 
 - Label unverified claims, for example "could not verify" or "unconfirmed."
-- Stop and ask when errors would be costly (data models, auth, deletion, public APIs).
+- Stop and ask when a decision that the task leaves open would be costly to get wrong, such as a data model,
+  authentication, deletion, or a public API.
   For low-cost choices (variable names, logs, internal formatting), use judgment and state assumptions.
 - State knowledge gaps: "I don't know" or "I could not find this." Never substitute a plausible guess.
