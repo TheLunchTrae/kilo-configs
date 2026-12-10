@@ -186,11 +186,14 @@ Keep npm, pinned dependencies, loader-required exports, and Promise-returning ho
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check` | Type check, strict lint, formatting check, and unit tests. |
+| `npm run lint:fix` | Apply ESLint fixes. |
 | `npm run format` | Format plugin/extension code, tests, and tooling configuration. |
+| `npm run check` | Type check, strict lint, formatting check, and unit tests. |
 | `npm run test:native` | Install pinned Kilo and check local integrations with isolated synthetic fixtures. |
 | `npm run test:kilo` | Run the same Kilo native integration suite. |
 | `npm run test:render` | Render the value view with Bun. |
+
+After changing code, tests, or tooling configuration, run `npm run lint:fix` and `npm run format`, then `npm run check`.
 
 Use Node 22.18 or newer. Rendered view tests need Bun on PATH.
 Kilo native installation supports x64 Linux/Windows. Source TUI activation needs Linux `script`; report other skips.

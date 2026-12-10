@@ -15,6 +15,8 @@ Check framework configuration before using framework-specific APIs.
 
 Run type, lint, and test checks through the repository's existing scripts and dev tools, such as `package.json`
 scripts and workspace task runners, with the project's package manager.
+When implementing, run the project's format and lint fix scripts, or the formatter with `--write` and the linter
+with `--fix`, before other checks.
 
 ## Types and contracts
 

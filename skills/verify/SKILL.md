@@ -7,6 +7,8 @@ description: Run configured checks and report source-linked PASS, FAIL, BLOCKED,
 
 Verify evidence within assigned scope and permissions. Do not expand roles, edit application code, or apply fixes.
 Commands may produce normal build artifacts; inspect side effects and retain permission checks.
+Agents that can edit run configured formatter and linter fixes before verification. Report a formatting or
+fixable lint failure as an action item to run the fix command, not to edit by hand.
 When the user or project limits verification, read `@agent-references/verification-scope.md` before discovery or
 execution, and apply the limits to every step below.
 When all agent verification is excluded, report the limitation without inspecting capabilities or running checks.

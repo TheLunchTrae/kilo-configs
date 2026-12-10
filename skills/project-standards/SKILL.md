@@ -61,15 +61,15 @@ Include:
 - Selected upstream URL, commit SHA, source paths, license result, and attribution requirement.
 - Retained strict defaults and each local deviation with its reason.
 - A concise provenance note for approved target documentation: upstream URL, SHA, source paths, and local deviations.
-- Non-mutating checks, later mutating checks, and conditions preventing execution.
+- Baseline check-only runs, formatter and linter fix runs after approval, and conditions preventing execution.
 
 ## Implementation and Validation
 
 After approval, follow the target repository's specialist workflow. Make only approved changes.
 
-1. Prefer configured commands. Run applicable non-mutating checks first.
-2. Run configured, applicable formatter, lint, type-check, test, coverage, build, and CI-equivalent checks.
-3. Run mutating repair commands only when the approval includes them.
+1. Prefer configured commands. Record a baseline with applicable check-only runs first.
+2. Run configured formatters and linters in their fix forms. Fix by hand only what they leave.
+3. Run applicable type-check, test, coverage, build, and CI-equivalent checks.
 4. Verify merged configuration and command examples against installed or declared tool versions.
 5. Check Markdown frontmatter, heading order, code fences, relative links, literal commands, and
    copy/attribution notices.

@@ -14,7 +14,8 @@ Confirm target framework, language version, nullable settings, application model
 
 Run build, analyzer, format, and test checks through the repository's existing scripts and dev tools, such as
 Makefile or task runner targets, build scripts, and local tools in `.config/dotnet-tools.json`.
-Use formatting in check mode during review. Do not add `--warnaserror` unless the project requires it.
+When implementing, apply formatting and analyzer fixes with the project's format script or `dotnet format`,
+not by hand. Do not add `--warnaserror` unless the project requires it.
 Follow the existing xUnit, NUnit, or MSTest setup.
 
 ## Async and cancellation

@@ -255,6 +255,11 @@ within the agent's role, permissions, and required approvals. Use existing proje
 purpose. Run scripts declared in `package.json`, `composer.json`, or a Makefile through the shell with the project's
 own runner, such as `npm run <script>`, `pnpm <script>`, `composer <script>`, or `make <target>`.
 
+When a formatter or linter can fix its own findings and the role can edit, run its fix form, such as the project's
+`format` or `lint:fix` script, `--write`, or `--fix`. Do not hand-edit findings that the tool can fix; fix by hand
+only what it leaves. Run check-only forms, such as `--check` or `--verify-no-changes`, only to record a baseline
+before changes, when the user asks, when the role cannot change files, or inside an aggregate check after the fixes.
+
 Implement requested application code, tests, and project scripts with the editing tools when authorized.
 
 # Security
