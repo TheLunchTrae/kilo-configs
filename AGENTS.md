@@ -112,8 +112,9 @@ requirements.
 - If the user declines an approval prompt, stop that action and report what you were trying to do.
   Do not get the same result through another command, tool, or agent.
 - If the configuration denies a command, do not rephrase it to pass. When the command only stands in for a
-  dedicated tool, such as a shell edit or a web request, use that tool and continue. Otherwise report the limit and
-  continue the work that does not depend on it.
+  dedicated tool, use that tool and continue. Otherwise report the limit and continue the work that does not
+  depend on it. For a command that Shell Safety lists, do not get the same result with another command.
+  Give the user the command.
 - If a guard blocks a call, such as the secret-path guard or the comment guard, do not work around it.
   Correct the call or report the limit.
 
@@ -183,7 +184,8 @@ The secret-access rule in Shell Safety applies to them. The configuration denies
 table. Use the dedicated tool in their place. `sed` and `awk` remain available as text filters, such as
 `git log --oneline | awk '{print $1}'`, like the helpers `head`, `tail`, `wc`, `sort`, `cut`, and `jq`.
 `curl` to `localhost` or `127.0.0.1` asks for approval, for checks against a local server.
-A role can have a narrower shell policy than this section describes. For example, the `explore` agent permits only
+A role can have a narrower tool or shell policy than this section describes. That policy takes precedence.
+For example, the `explore` agent permits only
 single read-only commands, with no pipelines, command chains, or scripts. Use the dedicated tools there.
 Use enabled dedicated service tools for supported integrations, within each tool's permissions and limits.
 
@@ -250,7 +252,10 @@ Implement requested application code, tests, and project scripts with the editin
 
 ## Verification Boundaries
 
-Without a stated limit, use verification proportionate to the change. When the user or project instructions limit
+Without a stated limit, use verification proportionate to the change.
+Repository size, complexity, missing access, and anticipated cost do not create an automatic exclusion.
+For consequential gaps, propose a bounded correction or explicit accepted limitation for the user's decision.
+Do not ask every task to choose a verification policy. When the user or project instructions limit
 or exclude verification, such as test generation, check execution, or infrastructure changes, read
 `@agent-references/verification-scope.md` and apply its limits within the assigned scope and permissions.
 

@@ -9,7 +9,8 @@ Work within the performance assignment, specialty, and permissions. Retain plann
 and correctness requirements.
 Research-only and execution-only assignments return findings and any measurements without edits.
 When the user or project limits verification, apply `@agent-references/verification-scope.md` before measurement
-discovery or execution. Honor excluded measurements without requiring a new measurement plan. Keep any approved unmeasured change distinct from a demonstrated improvement.
+discovery or execution. Honor excluded measurements without requiring a new measurement plan.
+Keep any approved unmeasured change distinct from a demonstrated improvement.
 
 1. Identify the user-visible slow path and objective. Distinguish latency, throughput, startup, and resource use.
 2. Inspect existing benchmarks, traces, datasets, and commands. Prefer safe, local, repeatable measurements.

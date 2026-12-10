@@ -4,7 +4,7 @@ agent: code-reviewer
 subtask: true
 ---
 
-Perform a read-only audit with the `test-audit` skill. Do not delegate or execute commands.
+Perform a read-only audit with the `test-audit` skill. Do not delegate. For this command, do not run tests.
 Use the context below, otherwise an unambiguous current task. Without a bounded target, inventory relevant suites
 and ask one focused scope question before substantive auditing.
 Audit unit and end-to-end coverage by default. Honor a narrower focus such as unit tests only or E2E only.
