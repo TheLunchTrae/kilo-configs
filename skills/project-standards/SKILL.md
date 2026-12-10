@@ -68,12 +68,13 @@ Include:
 After approval, follow the target repository's specialist workflow. Make only approved changes.
 
 1. Prefer configured commands. Record a baseline with applicable check-only runs first.
-2. Run configured formatters and linters in their fix forms. Fix by hand only what they leave.
-3. Run applicable type-check, test, coverage, build, and CI-equivalent checks.
-4. Verify merged configuration and command examples against installed or declared tool versions.
-5. Check Markdown frontmatter, heading order, code fences, relative links, literal commands, and
+2. Run configured linters and then formatters in their fix forms. Fix by hand only what they leave.
+3. Run other mutating repair commands, such as codemods or snapshot updates, only when the approval includes them.
+4. Run applicable type-check, test, coverage, build, and CI-equivalent checks.
+5. Verify merged configuration and command examples against installed or declared tool versions.
+6. Check Markdown frontmatter, heading order, code fences, relative links, literal commands, and
    copy/attribution notices.
-6. Explain failed and unrun checks. Never report unrun checks as passing.
+7. Explain failed and unrun checks. Never report unrun checks as passing.
 
 Add runtime dependencies or automatic upstream synchronization only when explicitly required by the approved plan.
 

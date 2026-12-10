@@ -193,7 +193,8 @@ Keep npm, pinned dependencies, loader-required exports, and Promise-returning ho
 | `npm run test:kilo` | Run the same Kilo native integration suite. |
 | `npm run test:render` | Render the value view with Bun. |
 
-After changing code, tests, or tooling configuration, run `npm run lint:fix` and `npm run format`, then `npm run check`.
+After changing code, tests, or JSON or JSONC files, run `npm run lint:fix`, then `npm run format`, then
+`npm run check`.
 
 Use Node 22.18 or newer. Rendered view tests need Bun on PATH.
 Kilo native installation supports x64 Linux/Windows. Source TUI activation needs Linux `script`; report other skips.
