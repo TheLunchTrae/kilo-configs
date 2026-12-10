@@ -116,7 +116,7 @@ requirements.
 
 Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
 development commands.
-The configuration denies shell substitutes for dedicated tools and retains destructive-command denies.
+The configuration denies shell substitutes for the edit and web tools and retains destructive-command denies.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
@@ -164,18 +164,20 @@ Prefer the dedicated tools for the operations in this table. Permission rules, t
 comment guard apply to these tools, and the user can review their calls more easily than shell output.
 Names can differ between hosts; the names below identify the corresponding Kilo tools:
 
-| Operation | Preferred tool | Shell commands that the configuration denies |
+| Operation | Preferred tool | Shell equivalents |
 | --- | --- | --- |
-| Read complete files or list directories | `read` | `cat`, `less`, `ls`, `dir`, `tree` |
-| Find file paths | `glob` | `find`, `fd`, `fdfind`, shell `glob` |
-| Search file contents | `grep` | Shell `grep`, `egrep`, `fgrep`, `rg`, `ag`, `ack`, `git grep` |
-| Search file contents on Windows | `grep` | `findstr`, `Select-String` |
-| Create or modify files | `write`, `edit`, `apply_patch` | `sed`, `awk`, `tee`, `touch` |
-| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` |
+| Read complete files or list directories | `read` | `cat`, `less`, `ls`, `tree` |
+| Find file paths | `glob` | `find`, `fd` |
+| Search file contents | `grep` | Shell `grep`, `rg`, `ag`, `git grep` |
+| Create or modify files | `write`, `edit`, `apply_patch` | `sed`, `awk`, `tee`, `touch` (denied) |
+| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` (denied) |
 
-The `grep` tool is distinct from the shell command with the same name. The denied commands are a configured
-boundary, so do not try other spellings of them. Shell helpers such as `head`, `tail`, `wc`, `sort`, `cut`, and `jq`
-can inspect excerpts and process command output, such as `git log --oneline | head -n 20`.
+The `grep` tool is distinct from the shell command with the same name. Shell reads and searches are available for
+work that the dedicated tools fit poorly, such as a search inside a pipeline. Some of them ask for approval.
+The secret-access rule in Shell Safety applies to them. The configuration denies the shell equivalents of the edit
+and web tools. That denial is a configured boundary, so do not try other spellings of those commands.
+Shell helpers such as `head`, `tail`, `wc`, `sort`, `cut`, and `jq` can inspect excerpts and process command output,
+such as `git log --oneline | head -n 20`.
 Use enabled dedicated service tools for supported integrations, within each tool's permissions and limits.
 
 ### Scripts and pipelines
