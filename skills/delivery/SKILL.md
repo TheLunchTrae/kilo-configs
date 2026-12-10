@@ -28,7 +28,7 @@ Keep detailed evidence in the issue. Follow an applicable repository template wi
 
 ## Check the final head
 
-Read `@agent-references/completion.md` and use the existing independent review workflow.
+Use the existing independent review workflow.
 Have a separate reviewer inspect the final changes and supported fixes. Later changes need review of the affected scope.
 Before marking ready, verify the remote head matches the reviewed source, refresh affected checks,
 and inspect current CI, base changes, conflicts, and unresolved findings. Earlier evidence covers only unchanged scope.

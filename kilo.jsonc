@@ -9,7 +9,7 @@
   "references": {
     "agent-references": {
       "path": "~/.config/kilo/references/agent",
-      "description": "Conditional coding, testing, verification, delegation, documentation, and task guidance.",
+      "description": "Conditional verification, security, planning, documentation, and task guidance.",
       "hidden": true
     }
   },

@@ -1,3 +1,8 @@
+---
+name: testing-standards
+description: Use when planning, writing, reviewing, or removing tests, to decide what evidence a test must give, inspect its claim, and keep that evidence trustworthy.
+---
+
 # Testing standards
 
 Apply when planning, writing, reviewing, or removing tests. Follow project and language rules within assigned scope,

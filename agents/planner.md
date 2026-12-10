@@ -23,7 +23,7 @@ Distinguish confirmed requirements, assumptions, and consequential questions.
 Describe the intended outcome, non-goals, invariants, affected files, dependency order, and acceptance checks.
 Detail risky decisions; keep obvious steps brief. Default to one coherent change without compatibility scaffolding.
 Read `@agent-references/phased-plan.md` only when safe deployment or the user requires phases.
-For behavior or test changes, read `@agent-references/testing-standards.md`; identify existing coverage and meaningful
+For behavior or test changes, load the `testing-standards` skill; identify existing coverage and meaningful
 gaps. Proposed checks are not execution evidence. Respect accepted verification exclusions.
 
 Return a concise plan with source citations, risks, unresolved decisions, and verification limits.
