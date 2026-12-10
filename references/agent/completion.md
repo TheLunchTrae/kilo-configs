@@ -12,6 +12,5 @@ A review-only assignment ends with findings, not fixes.
 
 Report changed behavior, observed checks, review dispositions, blockers, and remaining limits.
 Assess merge readiness separately against applicable CI, review requirements, target currency, and conflicts.
-Completion and review never authorize commits, pushes, PRs, merges, or deployment.
 Use `checkpoint` for an authorized durable handoff. Read `@agent-references/project-learning.md` only when recurring
 mistakes have concrete evidence; preventive changes outside the task require approval.

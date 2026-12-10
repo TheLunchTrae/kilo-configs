@@ -19,7 +19,7 @@ or committing. For an authorized commit, stage and commit the specified changes:
    Do not use a HEREDOC.
 5. Commit, then confirm success with `git status`.
    If a pre-commit hook fails, inspect its result and working-tree effects.
-   Repair only within the authorized implementation scope and remaining budget. Otherwise report the unmet prerequisite.
+   Repair only within the authorized implementation scope. Otherwise report the unmet prerequisite.
    Preserve unrelated staged and unstaged changes. Do not stage hook output outside the specified scope.
    After an authorized repair, repeat affected checks and staged-diff review before creating a new commit.
    Never skip the hook (`--no-verify`, `-n`, `core.hooksPath`, `HUSKY=0`, `SKIP=`), edit hook files, or amend

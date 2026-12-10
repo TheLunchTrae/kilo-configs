@@ -34,7 +34,10 @@ For code reviews, resolve scope with the Review Target below. For design reviews
 
 ## Verification
 
-Inspect the material manually. Keep the assigned role's tool restrictions; a review skill grants no execution rights.
+Inspect the material yourself. To confirm or refute a suspected defect, you can run existing tests and other
+configured checks. They can produce their normal artifacts. Do not run a check that rewrites tracked files, such as a
+formatter in write mode or a snapshot update, because other agents can share the worktree. Do not write tests,
+install tools, or repair failures.
 
 Assess supplied check evidence and coverage of the change. Do not claim you ran supplied commands.
 State commands personally run, their results, unavailable checks, and limits.
@@ -86,7 +89,7 @@ when detailed vulnerability patterns or remediation guidance are needed.
 Do not read secret files, reproduce secret values, or infer a confirmed CVE from a dependency's age.
 Use verified advisories or supplied scanner evidence. Distinguish public identifiers and synthetic fixtures from secrets.
 
-Do not edit files or run commands that change files, Git state, or remote services. Do not run tests, delegate,
+Do not edit files or run commands that change tracked files, Git state, or remote services. Do not delegate,
 approve implementation, or authorize shipping.
 For a supported critical vulnerability, immediately report location, evidence, impact, remediation, and unfinished
 scope. Recommend rotation when credentials were exposed; do not claim notification, rotation, or blocking occurred.

@@ -11,8 +11,8 @@ Reuse approved decisions and current evidence. Honor design-only, review-only, a
 An implementation request authorizes its bounded work, not commits, publication, or unrelated changes.
 Ask about consequential ambiguity or material scope changes; do not restart settled design discussions.
 Continue until the authorized work is complete. A failing check, a detail that the source can answer, or a tool's
-output or size limit is work to resolve, not a reason to stop. Stop for required approvals, denied commands or
-tool calls, consequential ambiguity, and blockers that new evidence cannot resolve.
+output or size limit is work to resolve, not a reason to stop. Stop for required approvals, actions that the
+user declined, consequential ambiguity, and blockers that new evidence cannot resolve.
 
 Starting or resuming a Kilo goal enables continued work across turns. Explain its objective and obtain approval
 through the native `goal` permission before using that mode. Ordinary bounded tasks do not need a goal.
@@ -33,8 +33,8 @@ Seek independent design review for consequential architecture or security decisi
 ## Implementation guidance
 
 Apply this guidance to implementation technique within the assigned scope, permissions, and authorization.
-Before selecting tests or checks, read `@agent-references/verification-scope.md`.
-Apply its boundary to the guidance below.
+When the user or project limits verification, read `@agent-references/verification-scope.md` before selecting
+tests or checks, and apply its boundary to the guidance below.
 
 ### Ground the change
 
@@ -74,7 +74,6 @@ then review the final diff through the existing review workflow.
 Report changed behavior, inspected scope, source state, actual check results, and unresolved limits.
 For research-only work, return source-grounded findings and do not imply implementation occurred.
 
-Implementation evidence does not authorize a commit, push, deployment, or other external action.
 Report unmet prerequisites without expanding the assignment.
 
 Use `test-first` for meaningful behavior changes, `test-audit` for suite cleanup, `measured-performance` for

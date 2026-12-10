@@ -1,6 +1,6 @@
 # Verification scope
 
-Use this reference before planning, generating, executing, or assessing verification.
+Use this reference when the user or project instructions limit or exclude verification.
 Primary agents and specialists apply it within their assigned scope and permissions.
 Explicit verification limits take precedence over this workflow's default verification procedures.
 They do not expand edit, delegation, or shipping authority.
@@ -19,10 +19,7 @@ and authorized handoffs.
 Reuse them after agent switches or resumes without reconfirming applicable instructions or approvals.
 Revisit affected decisions only for changed requirements or material ambiguity in applying the boundary.
 
-Without an explicit limit, use proportionate verification under the existing procedures.
-Repository size, complexity, missing access, and anticipated cost do not create an automatic exclusion.
-For consequential gaps, propose a bounded correction or explicit accepted limitation for the user's decision.
-Do not ask every task to choose a verification policy.
+Without an explicit limit, root `AGENTS.md` Verification Boundaries applies.
 
 ## Apply the boundary
 

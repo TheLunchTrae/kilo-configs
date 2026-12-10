@@ -6,10 +6,11 @@ description: Observe a meaningful failing test, implement a bounded behavior cha
 # Test-first change
 
 Use this skill for a behavior fix or feature with an available test seam.
-Follow the assigned scope, authorization, task budget, and role boundaries.
-Read `@agent-references/verification-scope.md` before applying the steps below. Honor separate limits on test generation
-and execution. Report excluded red/green checks as `SKIP`; continue the approved implementation without claiming
-an observed red/green cycle. An execution-only exclusion still permits assigned test generation.
+Follow the assigned scope, authorization, and role boundaries.
+When the user or project limits verification, read `@agent-references/verification-scope.md` before applying the
+steps below. Honor separate limits on test generation and execution. Report excluded red/green checks as `SKIP`;
+continue the approved implementation without claiming an observed red/green cycle.
+An execution-only exclusion still permits assigned test generation.
 Read `@agent-references/testing-standards.md` before selecting or writing a test.
 Use `end-to-end-tests` for approved journeys needing the real application path. Reuse coverage design and failure
 evidence; do not add a second test solely to satisfy both procedures.
@@ -34,7 +35,7 @@ Without an accepted exclusion, report unavailable required execution as `BLOCKED
 dependency or environment.
 Describe unrun checks as plans. Distinguish task completion from passing checks.
 Do not install new tooling or access production data to produce a green result.
-Respect the remaining task budget; return blockers when it is exhausted.
+Stop repeated attempts when no new evidence supports another one, and return the blocker.
 
 Report changed behavior, observed red/green evidence, regression results, and limits. Research-only assignments
 return findings without edits. Execution-only assignments do not authorize repairs.

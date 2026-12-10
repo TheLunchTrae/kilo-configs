@@ -6,7 +6,7 @@ description: Audit existing test suites for useful coverage, duplication, mislea
 # Audit an existing test suite
 
 Read `@agent-references/testing-standards.md` and applicable repository instructions.
-Apply only assigned assessment or implementation. This skill grants no edit, execution, or delegation authority.
+Apply only assigned assessment or implementation.
 Audits are read-only unless approved scope explicitly includes cleanup.
 
 ## Establish the scope
@@ -17,7 +17,7 @@ completeness from a sample.
 
 Read test configuration, CI selection, setup, fixtures, relevant production entry points, and existing test commands.
 Identify tests that run in each relevant environment. Record source state and inspected scope.
-Use permitted existing commands for baseline evidence. A planner only proposes execution.
+Use permitted existing commands for baseline evidence.
 
 ## Assess coverage and candidates
 
@@ -64,7 +64,7 @@ Report any unavailable validation without claiming that the cleanup is verified.
 Report candidate decisions, evidence, coverage gaps, and uncertainty. For cleanup, include changes and verification.
 Separate inspected scope from unassessed suites. Report valuable apparent false positives, preserved contracts,
 test-support changes, executed checks, and necessary follow-up.
-Keep plans and execution logs in conversation or an authorized task location. An audit does not authorize shipping.
+Keep plans and execution logs in conversation or an authorized task location.
 
 ## Assessment guidance
 
@@ -94,7 +94,10 @@ For code reviews, resolve scope with the Review Target below. For design reviews
 
 #### Verification
 
-Inspect the material manually. Keep the assigned role's tool restrictions; a review skill grants no execution rights.
+Inspect the material yourself. To confirm or refute a suspected defect, you can run existing tests and other
+configured checks. They can produce their normal artifacts. Do not run a check that rewrites tracked files, such as a
+formatter in write mode or a snapshot update, because other agents can share the worktree. Do not write tests,
+install tools, or repair failures.
 
 Assess supplied check evidence and coverage of the change. Do not claim you ran supplied commands.
 State commands personally run, their results, unavailable checks, and limits.

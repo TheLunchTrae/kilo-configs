@@ -7,7 +7,8 @@ description: Run configured checks and report source-linked PASS, FAIL, BLOCKED,
 
 Verify evidence within assigned scope and permissions. Do not expand roles, edit application code, or apply fixes.
 Commands may produce normal build artifacts; inspect side effects and retain permission checks.
-Read `@agent-references/verification-scope.md` before discovery or execution. Apply explicit limits to every step below.
+When the user or project limits verification, read `@agent-references/verification-scope.md` before discovery or
+execution, and apply the limits to every step below.
 When all agent verification is excluded, report the limitation without inspecting capabilities or running checks.
 
 1. Inspect project instructions, manifests, and configured scripts. Confirm the installed toolchain when available.
@@ -49,6 +50,6 @@ Other unavailable required checks remain `BLOCKED`.
 Zero exit status with no expected tests collected does not prove acceptance.
 Do not invent a runner or install packages to hide missing configuration.
 Do not suppress warnings or weaken assertions. Record warnings against the project's policy.
-Report action items for the implementer. A verification report does not authorize edits or remote actions.
+Report action items for the implementer.
 Include these check statuses, source state, commands, and limits in the report.
 Task status describes assignment completion, not passing checks.

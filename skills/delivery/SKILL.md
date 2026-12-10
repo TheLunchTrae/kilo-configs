@@ -7,7 +7,6 @@ description: Use when starting issue-backed development, coordinating work acros
 
 Read the target repository's instructions and relevant issue/PR history first.
 Apply repository exceptions and user constraints. Use the repository's established tools and conventions.
-This skill grants no tools, role changes, or authorization for external actions.
 
 ## Track the work
 
@@ -36,4 +35,3 @@ and inspect current CI, base changes, conflicts, and unresolved findings. Earlie
 If the head moved, reconcile it and review/check the affected changes before reporting readiness.
 Report unavailable checks and required unmet gates; do not treat absent CI as a passing run.
 Hand the PR link and any prerequisites to the user. The user merges unless explicitly authorized otherwise.
-Review completion does not authorize approval reviews, merges, releases, or deployment.

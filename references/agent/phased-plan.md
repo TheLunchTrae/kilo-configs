@@ -22,4 +22,4 @@ For each phase, state:
 - Whether the system remains usable if only this phase lands.
 
 Finish with cross-phase risks, coordination needs, and unresolved decisions.
-Planning remains read-only. A phased plan does not authorize execution.
+Planning remains read-only.
