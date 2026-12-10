@@ -5,7 +5,7 @@ description: Audit existing test suites for useful coverage, duplication, mislea
 
 # Audit an existing test suite
 
-Read `@agent-references/testing-standards.md` and applicable repository instructions.
+Load the `testing-standards` skill and read applicable repository instructions.
 Apply only assigned assessment or implementation.
 Audits are read-only unless approved scope explicitly includes cleanup.
 
@@ -84,8 +84,8 @@ A review with no findings is valid. Do not invent issues to fill a report.
 For diff reviews, prioritize changed material and use unchanged surrounding code as context.
 For explicit file or suite audits, assess the complete requested scope, including unchanged material.
 Report defects outside the requested scope only for a CRITICAL security issue.
-Use project and language authorities for style findings; read `@agent-references/global-coding-style.md` when applicable.
-Read `@agent-references/testing-standards.md` when assessing test quality, coverage, or a testing design.
+Use project and language authorities for style findings. The global Coding Standards are the cross-project defaults.
+Load the `testing-standards` skill when assessing test quality, coverage, or a testing design.
 Use `test-audit` for an explicit suite audit, keeping this role's read-only and tool restrictions.
 
 Use the Review Criteria below for severity and verdicts.

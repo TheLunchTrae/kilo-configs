@@ -1,3 +1,8 @@
+---
+name: testing-standards
+description: Use when planning, writing, reviewing, or removing tests, to decide what evidence a test must give, inspect its claim, and keep that evidence trustworthy.
+---
+
 # Testing standards
 
 Apply when planning, writing, reviewing, or removing tests. Follow project and language rules within assigned scope,
@@ -17,7 +22,7 @@ For each proposed test or material test change, identify:
 Use the least costly level that can prove the claim. Unit checks can cover detailed rules, integration checks can
 cover collaborating components, and end-to-end checks can cover complete application journeys.
 Do not repeat every case at every level. Explain the distinct risk when more than one level covers related behavior.
-Load `end-to-end-tests` when a changed user journey or integration risk needs coverage through the application.
+Use `end-to-end-tests` when a changed user journey or integration risk needs coverage through the application.
 Do not require an end-to-end test for every small edit or an arbitrary coverage percentage.
 
 Prefer public behavior and established interfaces. Do not expose private functions or add runtime flags solely to test

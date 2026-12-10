@@ -5,7 +5,7 @@ description: Design and implement reliable end-to-end tests for new features or 
 
 # End-to-end coverage
 
-Read `@agent-references/testing-standards.md` and applicable project and language guidance.
+Load the `testing-standards` skill and read applicable project and language guidance.
 Honor assigned role, approved scope, and verification limits. Design-only work does not edit or execute.
 Confirm that authorization covers any harness or dependency changes. Reuse the feature plan when it covers this work.
 Seek design review when consequential integration risks warrant it.

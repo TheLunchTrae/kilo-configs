@@ -11,7 +11,7 @@ When the user or project limits verification, read `@agent-references/verificati
 steps below. Honor separate limits on test generation and execution. Report excluded red/green checks as `SKIP`;
 continue the approved implementation without claiming an observed red/green cycle.
 An execution-only exclusion still permits assigned test generation.
-Read `@agent-references/testing-standards.md` before selecting or writing a test.
+Load the `testing-standards` skill before selecting or writing a test.
 Use `end-to-end-tests` for approved journeys needing the real application path. Reuse coverage design and failure
 evidence; do not add a second test solely to satisfy both procedures.
 
