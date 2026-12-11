@@ -12,8 +12,9 @@ versions take precedence.
 
 - Use `declare(strict_types=1)`, typed properties, parameters, and returns in new code where project conventions allow.
 - Represent nullability honestly. Use strict comparison for type-sensitive conditions.
-- Pass `true` as the strict argument of `in_array` and `array_search` after converting the needle to the
-  haystack's type. For example, cast a request string to `int` before searching an array of integers.
+- Pass `true` as the strict argument of `in_array` and `array_search` after validating and converting the needle
+  to the haystack's type. For integers, use `filter_var($value, FILTER_VALIDATE_INT)`. A plain `(int)` cast turns
+  `'abc'` into `0`.
 - Avoid `empty()` where `'0'`, `0`, or an empty array is a valid value.
 - Use constructor promotion, `readonly`, enums, and `match` only when supported by the target PHP version.
 - Prefer explicit state and properties to unnecessary magic methods or dynamic fields.
@@ -48,8 +49,8 @@ service state between requests and jobs. Reset per-request state, and do not cac
 
 ## Security-sensitive boundaries
 
-For Laminas or Mezzio, preserve PSR-7/PSR-15 boundaries and the project's module, config provider, factory, and
-middleware pipeline conventions. Validate with the existing InputFilter or form layer, and keep authentication,
+For Laminas or Mezzio, preserve PSR-7/PSR-15 boundaries and the project's module, config provider, factory, route,
+and middleware pipeline conventions. Validate with the existing InputFilter or form layer, and keep authentication,
 session, and CSRF handling in established framework facilities.
 
 Inspect credentials, cryptographic operations, request-controlled paths, dynamic inclusion, and raw output.

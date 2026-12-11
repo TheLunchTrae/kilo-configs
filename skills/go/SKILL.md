@@ -25,7 +25,8 @@ precedence. Several behaviors below depend on that version.
 ## Concurrency and resources
 
 - Give every goroutine a bounded lifetime and a shutdown path.
-- Bound concurrent work, for example with `errgroup.Group.SetLimit` or a buffered-channel semaphore.
+- Bound concurrent work with the project's existing mechanism, such as `errgroup.Group.SetLimit` from
+  `golang.org/x/sync` or a buffered-channel semaphore.
 - Define channel ownership and closure rules. Handle closed receives where needed.
 - Protect shared mutable state. Check lock release on every path and avoid channel or lock deadlocks.
 - From Go 1.22, loop variables declared with `:=` are new in each iteration. Do not add `v := v` copies or report
@@ -39,7 +40,7 @@ precedence. Several behaviors below depend on that version.
 
 - Appending to a slice that shares a backing array can overwrite the other slice's elements. Copy, or use a full
   slice expression, when ownership is shared.
-- When `Do` or `Get` returns a nil error, close the response body whatever the status code. Drain it first when
+- When an HTTP client call returns a nil error, close the response body whatever the status code. Drain it first when
   the connection should be reused.
 - `http.DefaultClient`, which `http.Get` and `http.Post` use, has no timeout. Set a client timeout or a request
   context deadline for outbound calls.

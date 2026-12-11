@@ -18,7 +18,7 @@ the codebase already uses them.
 - Propagate `CancellationToken` through cancellable or long-running work, normally as the last parameter.
 - Do not add `ConfigureAwait(false)` throughout application code. ASP.NET Core request code, such as controllers,
   minimal APIs, Razor Pages, and middleware, has no synchronization context. Blazor components and UI applications
-  have one, so keep their continuations on it. Libraries follow their own policy.
+  have one, so keep continuations that touch component or UI state on it. Libraries follow their own policy.
 
 ## Nullability and contracts
 
@@ -33,7 +33,7 @@ the codebase already uses them.
 - A service must not depend on a shorter-lived service. For example, a singleton must not capture a scoped
   `DbContext`.
 - Hosted services are singletons. Create a scope with `IServiceScopeFactory` for each unit of work.
-- Work that outlives a request, such as a fire-and-forget task, must not use the request's injected services or
+- Work that outlives a request, such as a fire-and-forget task, must not use request-scoped services or
   `HttpContext`. Give it its own scope and copy the values it needs.
 - Do not dispose services that the container injected. The container owns their lifetime.
 - Reuse `HttpClient` through `IHttpClientFactory`, or a long-lived instance with

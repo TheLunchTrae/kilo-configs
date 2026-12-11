@@ -31,8 +31,8 @@ framework versions take precedence.
 - Check parsing and other fallible operations against their callers' failure contracts.
 - `fetch` resolves for HTTP error statuses. Check `response.ok` or the status before using the body.
 - Pass an `AbortSignal` to cancellable work, and abort it when the caller stops waiting or a timeout expires.
-- In Node.js server code, keep expensive synchronous APIs off request paths, such as `fs` and `zlib` `*Sync`
-  functions, `pbkdf2Sync`, `scryptSync`, and `execSync`. They block the event loop.
+- In Node.js server code, keep expensive synchronous APIs, such as `fs` and `zlib` `*Sync` functions,
+  `pbkdf2Sync`, `scryptSync`, and `execSync`, off request paths. They block the event loop.
 
 ## React boundaries
 
