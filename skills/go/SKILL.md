@@ -1,42 +1,49 @@
 ---
 name: go
-description: Use when implementing, planning, or reviewing Go code, especially goroutine lifetime, cancellation, channels, and resource ownership.
+description: Use when implementing, planning, or reviewing Go code, especially goroutine lifetime, cancellation, channels, error values, slices, and resource ownership.
 ---
 
-# Go guidance
+# Go standards
 
-Apply project conventions and the installed Go version.
-
-## Context and checks
-
-Inspect `go.mod`, `go.sum`, and any workspace configuration before assuming a feature or package is available.
-Follow existing package layout, receiver conventions, logging, and error handling.
-
-Run build, format, test, race, and analysis checks for the affected packages through the repository's existing
-scripts and dev tools, such as Makefile or task runner targets and `tool` directives in `go.mod`.
-When implementing, apply lint fixes with the linter's fix option, such as `golangci-lint run --fix`, where
-configured, then format with `go fmt` or the project's formatter in write mode.
+These are idiomatic defaults and common pitfalls. Project conventions and the `go` version in `go.mod` take
+precedence. Several behaviors below depend on that version.
 
 ## Errors and context
 
 - Check returned errors. Use wrapping context when it adds information for the caller.
   Use `%w` when callers need to inspect the underlying error with `errors.Is` or `errors.As`.
+- Return a literal `nil` error, not a typed nil pointer. An interface that holds a nil pointer is not nil.
 - Reserve panic for exceptional programmer errors, not normal recoverable failures.
 - Pass `context.Context` explicitly, normally as the first argument, for operations that support cancellation.
-  Propagate it to downstream work. Do not add an unused context parameter to imply cancellation support.
+  Propagate it to downstream work. Do not store it in a struct. Do not add an unused context parameter to imply
+  cancellation support.
 - Prefer early returns to nested error ladders.
 - Defer cleanup after successful resource acquisition. Check cleanup errors when they affect the operation's result.
+- Deferred calls run when the function returns, not at the end of a loop iteration. Move per-iteration cleanup
+  into a helper function.
 
 ## Concurrency and resources
 
 - Give every goroutine a bounded lifetime and a shutdown path.
-- Bound concurrent work with the project's existing mechanism.
-  Use `errgroup` only if the dependency is available, or suitable standard-library primitives.
+- Bound concurrent work with the project's existing mechanism, such as `errgroup.Group.SetLimit` from
+  `golang.org/x/sync` or a buffered-channel semaphore.
 - Define channel ownership and closure rules. Handle closed receives where needed.
 - Protect shared mutable state. Check lock release on every path and avoid channel or lock deadlocks.
-- Choose cancellation and timeout mechanisms that suit the operation.
-  Verify timer behavior against the installed Go version before asserting a leak.
+- From Go 1.22, loop variables declared with `:=` are new in each iteration. Do not add `v := v` copies or report
+  capture bugs in modules at that version or later.
+- From Go 1.23, unreferenced timers and tickers, including those from `time.After` and `time.Tick`, are
+  garbage-collected without `Stop`. Do not report them as leaks in modules at that version or later, unless
+  `asynctimerchan=1` is set.
 - Do not introduce package-level mutable state without a clear lifetime and synchronization model.
+
+## Slices and HTTP
+
+- Appending to a slice that shares a backing array can overwrite the other slice's elements. Copy, or use a full
+  slice expression, when ownership is shared.
+- When an HTTP client call returns a nil error, close the response body whatever the status code. Drain it first when
+  the connection should be reused.
+- `http.DefaultClient`, which `http.Get` and `http.Post` use, has no timeout. Set a client timeout or a request
+  context deadline for outbound calls.
 
 ## Interfaces and idioms
 
