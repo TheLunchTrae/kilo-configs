@@ -307,6 +307,8 @@
       "npm pu*": "deny",
       "npm unp*": "deny",
       "pnpm publish *": "deny",
+      "python -m twine upload *": "deny",
+      "python3 -m twine upload *": "deny",
       "rm -fr*": "deny",
       "rm -rf*": "deny",
       "sed -i*": "deny",
