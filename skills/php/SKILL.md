@@ -14,7 +14,8 @@ Follow the project's PSR conventions, autoloading, dependency injection, and err
 
 Run checks through the repository's existing scripts and dev tools, such as Composer scripts, Makefile or task
 runner targets, and tools in `vendor/bin` such as PHPUnit, Pest, PHPStan, Psalm, and PHP CS Fixer.
-Use static analysis and formatting in check mode during review.
+When implementing, apply formatting with the configured fixer, such as PHP CS Fixer `fix`, `phpcbf`, or Pint,
+not by hand.
 
 ## Types and contracts
 

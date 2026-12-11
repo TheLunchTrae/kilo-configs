@@ -53,6 +53,9 @@ tests or checks, and apply its boundary to the guidance below.
 - Preserve intended behavior, interfaces, and security boundaries. Handle relevant failure paths.
 - Add or update tests when they can detect a meaningful regression.
   Use the project's existing test framework and configured checks.
+- After editing, run configured linters and then formatters in their fix forms before other checks.
+  Limit them to the changed files when a full run would rewrite unrelated files or another agent's files.
+  Fix by hand only what the tools leave.
 - Inspect the final diff. Run checks that cover the affected behavior and integration points.
   Avoid installing or inventing tooling merely to complete a checklist.
 - Distinguish failures introduced by the change from preexisting failures.

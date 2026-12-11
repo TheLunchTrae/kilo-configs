@@ -14,7 +14,8 @@ Follow existing package layout, receiver conventions, logging, and error handlin
 
 Run build, format, test, race, and analysis checks for the affected packages through the repository's existing
 scripts and dev tools, such as Makefile or task runner targets and `tool` directives in `go.mod`.
-Use formatting in check mode during review.
+When implementing, apply lint fixes with the linter's fix option, such as `golangci-lint run --fix`, where
+configured, then format with `go fmt` or the project's formatter in write mode.
 
 ## Errors and context
 
