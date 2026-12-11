@@ -117,9 +117,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   and asks for their environment-file reads. `find *` is allowed, and its delete, execute, and file-output actions
   ask. Keep native tools available.
   Root `AGENTS.md` prefers the native tools and permits scripts and pipelines when those tools fit the work poorly.
-  A script run through an interpreter that is not allowed above asks for approval. `bun *`, `npx *`, `bunx *`,
-  `go run *`, `mise x *`, `awk *`, and the `pytest` and `phpunit` allows already run code without one.
-  Do not add allows such as `python *` or `node *`.
+  `node *`, `python *`, and `python3 *` allow ad hoc scripts and one-liners without approval, as `bun *`, `npx *`,
+  `bunx *`, `go run *`, `mise x *`, `awk *`, and the `pytest` and `phpunit` allows already run code.
+  `python -m pip` and `python3 -m pip` ask, as plain `pip` does. Scripts in other interpreters ask.
   Preserve helper use such as `head`, `tail`, and output-processing pipelines. Reuse built-in allows when possible.
   Keep explicit destructive-command denies after allows. Permanent approvals save additional allows in global config.
   `rm *` allows plain deletion. Its exceptions ask for unquoted options after a space, in any position, and for `$`
