@@ -117,9 +117,10 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   and asks for their environment-file reads. `find *` is allowed, and its delete, execute, and file-output actions
   ask. Keep native tools available.
   Root `AGENTS.md` prefers the native tools and permits scripts and pipelines when those tools fit the work poorly.
-  A script run through an interpreter that is not allowed above asks for approval. `bun *`, `npx *`, `bunx *`,
-  `go run *`, `mise x *`, `awk *`, and the `pytest` and `phpunit` allows already run code without one.
-  Do not add allows such as `python *` or `node *`.
+  `node *`, `python *`, and `python3 *` allow ad hoc scripts and one-liners without approval, as `bun *`, `npx *`,
+  `bunx *`, `go run *`, `mise x *`, `awk *`, and the `pytest` and `phpunit` allows already run code.
+  `python -m pip` and `python3 -m pip` ask, as plain `pip` does, and `python -m twine upload` is denied.
+  Other interpreter commands ask, including `py`, versioned names such as `python3.12`, and virtual-environment paths.
   Preserve helper use such as `head`, `tail`, and output-processing pipelines. Reuse built-in allows when possible.
   Keep explicit destructive-command denies after allows. Permanent approvals save additional allows in global config.
   `rm *` allows plain deletion. Its exceptions ask for unquoted options after a space, in any position, and for `$`
@@ -222,7 +223,8 @@ toast fails. Keep denial diagnostics accurate.
 Bash token checks are heuristic; expansion, aliases, symlinks, and parent-directory searches limit protection.
 Bash words split at whitespace and control operators, and the text after the first few and the last `:` or `=` is
 also checked, so Git `rev:path` reads such as `git show HEAD:.env` are denied. Keep that bound; checking every suffix
-of a long word takes quadratic time. Blob ids, globs, brace expansion, and archives still bypass the check.
+of a long word takes quadratic time. Blob ids, globs, brace expansion, archives, and paths inside interpreter code
+such as `python3 -c "open('.env')"` or `node -e` still bypass the check.
 `plugins/scrub-secrets.ts` blanks variables only for session shell calls; keep terminal panels unscrubbed.
 It also drops hunk lines and binary patch data of denied paths from diff output. Keep hunk header counts and the
 non-hunk-line check as the hunk end, so a cut or combined hunk cannot hide the next `diff ` header. A denied hunk

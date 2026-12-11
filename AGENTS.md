@@ -239,9 +239,9 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 
 - Role, scope, permission, approval, secret-access, and shell safety rules apply to everything a script does.
   A read-only role does not change files through a script. A script does not read a path that the `read` tool denies.
-- Commands outside the configured allows ask the user for approval. Some runners, such as `bun`, `npx`, and
-  `go run`, are allowed and do not ask. Before running a script, state what it does. These rules apply whether or
-  not a prompt appears. If the user denies the script, do not get the same result another way.
+- Commands outside the configured allows ask the user for approval. Some runners, such as `node`, `python`, `bun`,
+  `npx`, and `go run`, are allowed and do not ask. Before running a script, state what it does. These rules apply
+  whether or not a prompt appears. If the user denies the script, do not get the same result another way.
 - For actions that Shell Safety lists, get that specific approval first.
 - File changes from a shell command or a script skip the `edit` permission and the comment guard.
   Inspect the resulting diff.
