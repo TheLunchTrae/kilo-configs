@@ -5,8 +5,8 @@ description: Use when implementing, planning, or reviewing Go code, especially g
 
 # Go standards
 
-Idiomatic defaults and common pitfalls. Project conventions and the `go` version in `go.mod` take precedence;
-several behaviors below depend on that version.
+These are idiomatic defaults and common pitfalls. Project conventions and the `go` version in `go.mod` take
+precedence. Several behaviors below depend on that version.
 
 ## Errors and context
 
@@ -15,7 +15,8 @@ several behaviors below depend on that version.
 - Return a literal `nil` error, not a typed nil pointer. An interface that holds a nil pointer is not nil.
 - Reserve panic for exceptional programmer errors, not normal recoverable failures.
 - Pass `context.Context` explicitly, normally as the first argument, for operations that support cancellation.
-  Propagate it to downstream work. Do not store it in a struct or add an unused context parameter.
+  Propagate it to downstream work. Do not store it in a struct. Do not add an unused context parameter to imply
+  cancellation support.
 - Prefer early returns to nested error ladders.
 - Defer cleanup after successful resource acquisition. Check cleanup errors when they affect the operation's result.
 - Deferred calls run when the function returns, not at the end of a loop iteration. Move per-iteration cleanup
@@ -24,22 +25,24 @@ several behaviors below depend on that version.
 ## Concurrency and resources
 
 - Give every goroutine a bounded lifetime and a shutdown path.
-- Bound concurrent work with the project's existing mechanism.
-  Use `errgroup` only if the dependency is available, or suitable standard-library primitives.
+- Bound concurrent work, for example with `errgroup.Group.SetLimit` or a buffered-channel semaphore.
 - Define channel ownership and closure rules. Handle closed receives where needed.
 - Protect shared mutable state. Check lock release on every path and avoid channel or lock deadlocks.
-- From Go 1.22, each loop iteration declares a new variable. Do not add `v := v` copies or report capture bugs
-  in modules at that version or later.
-- From Go 1.23, unreferenced timers, including `time.After` channels, are garbage-collected without `Stop`.
-  Do not report them as leaks in modules at that version or later.
+- From Go 1.22, loop variables declared with `:=` are new in each iteration. Do not add `v := v` copies or report
+  capture bugs in modules at that version or later.
+- From Go 1.23, unreferenced timers and tickers, including those from `time.After` and `time.Tick`, are
+  garbage-collected without `Stop`. Do not report them as leaks in modules at that version or later, unless
+  `asynctimerchan=1` is set.
 - Do not introduce package-level mutable state without a clear lifetime and synchronization model.
 
 ## Slices and HTTP
 
 - Appending to a slice that shares a backing array can overwrite the other slice's elements. Copy, or use a full
   slice expression, when ownership is shared.
-- Close the response body after each successful HTTP request. `http.DefaultClient` has no timeout; set one for
-  outbound calls.
+- When `Do` or `Get` returns a nil error, close the response body whatever the status code. Drain it first when
+  the connection should be reused.
+- `http.DefaultClient`, which `http.Get` and `http.Post` use, has no timeout. Set a client timeout or a request
+  context deadline for outbound calls.
 
 ## Interfaces and idioms
 

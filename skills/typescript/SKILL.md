@@ -5,8 +5,8 @@ description: Use when implementing, planning, or reviewing TypeScript, JavaScrip
 
 # TypeScript and JavaScript standards
 
-Idiomatic defaults and common pitfalls. Project conventions and the installed language, runtime, and framework
-versions take precedence.
+These are idiomatic defaults and common pitfalls. Project conventions and the installed language, runtime, and
+framework versions take precedence.
 
 ## Types and contracts
 
@@ -17,7 +17,7 @@ versions take precedence.
 - Use discriminated unions where they make states or results explicit.
 - Avoid non-null assertions that hide an unverified assumption.
 - Use `const`, strict equality, type-only imports, and `satisfies` where supported and consistent with the project.
-- Use `??` for defaults when `0`, `''`, or `false` is a valid value; `||` replaces those values too.
+- Use `??` for defaults when `0`, `''`, or `false` is a valid value. `||` replaces those values too.
 - Use the project's logger in production paths.
 
 ## Async behavior
@@ -31,8 +31,8 @@ versions take precedence.
 - Check parsing and other fallible operations against their callers' failure contracts.
 - `fetch` resolves for HTTP error statuses. Check `response.ok` or the status before using the body.
 - Pass an `AbortSignal` to cancellable work, and abort it when the caller stops waiting or a timeout expires.
-- In Node.js server code, avoid synchronous filesystem, crypto, and child-process APIs on request paths.
-  They block the event loop.
+- In Node.js server code, keep expensive synchronous APIs off request paths, such as `fs` and `zlib` `*Sync`
+  functions, `pbkdf2Sync`, `scryptSync`, and `execSync`. They block the event loop.
 
 ## React boundaries
 
@@ -40,8 +40,7 @@ When React is present, check hooks ordering, dependency arrays, stale closures, 
 For frameworks with Server and Client Components, keep hooks and browser APIs within the correct boundary.
 Do not move an entire tree to the client to hide a boundary error.
 Use effects for external synchronization; compute derived values during render.
-Memoize only for measured cost or required identity stability. Inspect parent components and installed state,
-data, and framework libraries before choosing patterns. Use existing accessible queries and journey tests.
+Memoize only for measured cost or required identity stability.
 
 ## Security-sensitive boundaries
 

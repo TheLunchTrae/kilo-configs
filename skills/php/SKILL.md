@@ -5,14 +5,15 @@ description: Use when implementing, planning, or reviewing PHP, Laminas, or Mezz
 
 # PHP standards
 
-Idiomatic defaults and common pitfalls. Project conventions and the installed PHP, framework, and package versions
-take precedence.
+These are idiomatic defaults and common pitfalls. Project conventions and the installed PHP, framework, and package
+versions take precedence.
 
 ## Types and comparisons
 
 - Use `declare(strict_types=1)`, typed properties, parameters, and returns in new code where project conventions allow.
-- Represent nullability honestly. Use strict comparison for type-sensitive conditions, and pass `true` as the strict
-  argument of `in_array` and `array_search`.
+- Represent nullability honestly. Use strict comparison for type-sensitive conditions.
+- Pass `true` as the strict argument of `in_array` and `array_search` after converting the needle to the
+  haystack's type. For example, cast a request string to `int` before searching an array of integers.
 - Avoid `empty()` where `'0'`, `0`, or an empty array is a valid value.
 - Use constructor promotion, `readonly`, enums, and `match` only when supported by the target PHP version.
 - Prefer explicit state and properties to unnecessary magic methods or dynamic fields.
@@ -22,8 +23,8 @@ take precedence.
 
 - Do not hide failures with `@` suppression, empty catches, or broad fallbacks.
   Use the project's exception conventions and preserve useful failure context.
-- Pass `JSON_THROW_ON_ERROR` to `json_decode` and `json_encode`, or check their results. Otherwise a failure
-  returns `null` or `false` without an error.
+- Pass `JSON_THROW_ON_ERROR` in the flags argument, which is the fourth argument of `json_decode`, or check
+  `json_last_error()`. Otherwise `json_decode` returns `null` and `json_encode` returns `false` without an error.
 - Avoid `die` or `exit` in reusable library code.
 - Inject service dependencies instead of constructing them inside business logic.
   Avoid global mutable state.
@@ -47,9 +48,9 @@ service state between requests and jobs. Reset per-request state, and do not cac
 
 ## Security-sensitive boundaries
 
-For Laminas or Mezzio, inspect the installed components, module/config providers, routes, factories, and middleware
-pipeline. Preserve PSR-7/PSR-15 boundaries and project container/factory conventions. Validate with the existing
-InputFilter or form layer, and keep authentication, session, and CSRF handling in established framework facilities.
+For Laminas or Mezzio, preserve PSR-7/PSR-15 boundaries and the project's module, config provider, factory, and
+middleware pipeline conventions. Validate with the existing InputFilter or form layer, and keep authentication,
+session, and CSRF handling in established framework facilities.
 
 Inspect credentials, cryptographic operations, request-controlled paths, dynamic inclusion, and raw output.
 Use established password and cryptographic APIs, not custom schemes. Compare secrets with `hash_equals`.

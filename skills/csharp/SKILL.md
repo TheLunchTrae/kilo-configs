@@ -5,8 +5,9 @@ description: Use when implementing, planning, or reviewing C# and .NET code, esp
 
 # C# and .NET standards
 
-Idiomatic defaults and common pitfalls. Project conventions and the installed language, framework, and package
-versions take precedence. Use newer language features only when the project's language version supports them.
+These are idiomatic defaults and common pitfalls. Project conventions and the installed language, framework, and
+package versions take precedence. Use newer language features only when the language version supports them and
+the codebase already uses them.
 
 ## Async and cancellation
 
@@ -15,8 +16,9 @@ versions take precedence. Use newer language features only when the project's la
 - Do not wrap synchronous work in `Task.Run` to make server code look asynchronous.
 - Reserve `async void` for required event-handler contracts.
 - Propagate `CancellationToken` through cancellable or long-running work, normally as the last parameter.
-- Do not add `ConfigureAwait(false)` throughout application code. ASP.NET Core has no synchronization context.
-  Libraries and UI applications have their own policy; follow it instead of imposing one.
+- Do not add `ConfigureAwait(false)` throughout application code. ASP.NET Core request code, such as controllers,
+  minimal APIs, Razor Pages, and middleware, has no synchronization context. Blazor components and UI applications
+  have one, so keep their continuations on it. Libraries follow their own policy.
 
 ## Nullability and contracts
 
@@ -28,20 +30,22 @@ versions take precedence. Use newer language features only when the project's la
 
 ## Dependency injection and lifetimes
 
-- Match each service's lifetime to its dependencies. A singleton must not capture a scoped service, such as a
+- A service must not depend on a shorter-lived service. For example, a singleton must not capture a scoped
   `DbContext`.
-- Hosted and background services are singletons. Create a scope with `IServiceScopeFactory` for each unit of work.
+- Hosted services are singletons. Create a scope with `IServiceScopeFactory` for each unit of work.
+- Work that outlives a request, such as a fire-and-forget task, must not use the request's injected services or
+  `HttpContext`. Give it its own scope and copy the values it needs.
 - Do not dispose services that the container injected. The container owns their lifetime.
-- Reuse `HttpClient` through `IHttpClientFactory` or a long-lived instance. Creating and disposing one per request
-  can exhaust sockets.
+- Reuse `HttpClient` through `IHttpClientFactory`, or a long-lived instance with
+  `SocketsHttpHandler.PooledConnectionLifetime` set so that it sees DNS changes. Creating and disposing one per
+  request can exhaust sockets.
 
 ## EF Core
 
 - A `DbContext` is not thread-safe. Do not run concurrent operations on one context, such as `Task.WhenAll` over
   queries that share it. Await each operation in turn, or give parallel work its own context from
-  `IDbContextFactory`.
+  `IDbContextFactory` and dispose that context when the work ends.
 - Choose `IEnumerable` versus `IQueryable` deliberately. Check repeated enumeration and accidental client-side work.
-- Read-only queries usually do not need tracking; preserve any required identity behavior.
 
 ## Resources and idioms
 
@@ -51,8 +55,6 @@ versions take precedence. Use newer language features only when the project's la
 - Pass `ILogger` message templates with named placeholders, not interpolated strings, so logs stay structured.
 - Pass `StringComparison` explicitly when comparing identifiers, keys, and protocol text. Several string APIs
   compare by the current culture by default.
-- Store and compare times in UTC or as `DateTimeOffset`. Use the project's clock abstraction, such as
-  `TimeProvider`, where one exists.
 
 ## Security-sensitive boundaries
 
