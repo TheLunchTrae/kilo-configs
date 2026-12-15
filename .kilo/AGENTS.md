@@ -108,8 +108,16 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   A `-c` override such as `core.pager`, `diff.external`, or an alias that starts with `!` can run any command.
   Allow Git read commands with and without `--no-pager`. `git remote` and its `-v` and `--verbose` forms match
   exactly, because `git remote -v add` adds a remote. `git config` and `git tag` are allowed only in their read forms.
-  The `git reflog` `delete`, `drop`, `expire`, and `write` subcommands ask; check new Git releases for other writing
-  subcommands. `git grep -O` can run any shell command, as `node *` can.
+  `git branch *` asks for options that delete, force, or overwrite a branch: `-d`, `-D`, one letter before either,
+  `--delete`, `-f`, `--force`, `-M`, and `-C`. Kilo ignores case on Windows, so `-m` and `-c` also ask there.
+  `git reflog write` asks; check new Git releases for other subcommands that write the reflog. `git grep -O` can run
+  any shell command, as `node *` can.
+  Deny Git and GitHub deletes that agents rarely need: reflog `delete`, `drop`, and `expire`, `git stash clear`, tag
+  deletion, `git remote remove`, forced worktree removal, mirror and prune pushes, `git prune`, `git gc --prune`,
+  `git fetch --prune-tags`, and `gh` deletes of codespaces, gists, SSH and GPG keys, issues, labels, projects,
+  releases, release assets, deploy keys, workflow runs, secrets, and variables. `git fetch -P` is not denied, because
+  on Windows that rule would also deny `-p`. Branch deletion, `git stash drop`, plain worktree removal,
+  `gh cache delete`, and pushes that delete a branch or tag ask.
   Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
   `wget`. `sed *` and `awk *` are allowed as text filters, and their environment-file reads ask. Their in-place
   denies match `-i`, one letter before `i` such as `-ni`, `--in-place`, and `inplace`. Not matched: longer option
