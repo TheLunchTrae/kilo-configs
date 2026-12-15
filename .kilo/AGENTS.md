@@ -106,6 +106,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Keep `git diff *` separate from `git difftool`, which can execute custom commands.
   `git -c core.quotepath=false diff *` matches the diff commands in Kilo's `/review` prompt. Do not allow `git -c *`.
   A `-c` override such as `core.pager`, `diff.external`, or an alias that starts with `!` can run any command.
+  Allow Git read commands with and without `--no-pager`. `git remote` and `git remote -v` match exactly, because
+  `git remote -v add` adds a remote. `git config` and `git tag` are allowed only in their read forms. The `git reflog`
+  `expire`, `delete`, and `drop` subcommands ask. `git grep -O` can open files in any program, as `node *` can.
   Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
   `wget`. `sed *` and `awk *` are allowed as text filters, and their environment-file reads ask. Their in-place
   denies match `-i`, one letter before `i` such as `-ni`, `--in-place`, and `inplace`. Not matched: longer option
