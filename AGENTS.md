@@ -162,15 +162,16 @@ requirements.
 ## Shell Safety
 
 Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, branch
-deletion, `rm` with options, PowerShell and `cmd`, commands that discard uncommitted work, database and container
-volume drops, and other deletes an agent might need.
+deletion, `rm` with options outside the temporary folder, PowerShell and `cmd`, commands that discard uncommitted
+work, database and container volume drops, and other deletes an agent might need.
 It denies rarely needed destructive commands and package publishing.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
 configuration blocks.
 
-- Commands that delete files or directories, other than files the task created inside the worktree. This includes
+- Commands that delete files or directories, other than files the task created inside the worktree or the temporary
+  folder that Scripts and pipelines names. This includes
   `rm -r`, `git clean`, `find -delete`, `xargs rm`, `rimraf`, and PowerShell `Remove-Item`. `rm` without options
   can delete files without a prompt.
   Apply this rule before each `rm` command.
@@ -183,8 +184,9 @@ configuration blocks.
 - Commands that publish or unpublish packages.
 - Commands that drop or reset databases, prune container volumes, or delete cluster or cloud resources.
 - Commands that run downloaded content, such as piping `curl` or `wget` output into a shell or interpreter.
-- Commands that write outside the worktree, including dotfiles, global configuration, global package installs, and
-  other repositories. A linked worktree that the task adds with `git worktree add` is part of the task's worktree.
+- Commands that write outside the worktree and the temporary folder, including dotfiles, global configuration, global
+  package installs, and other repositories. A linked worktree that the task adds with `git worktree add` is part of
+  the task's worktree.
 - `sudo`, disk and filesystem tools, recursive permission or ownership changes, shutdowns, restarts, and commands
   that stop processes the task did not start.
 - Commands that read, print, or copy secret values, credentials, or `.env` contents. Shell reads skip the `read`
@@ -246,9 +248,15 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - For actions that Shell Safety lists, get that specific approval first.
 - File changes from a shell command or a script skip the `edit` permission and the comment guard.
   Inspect the resulting diff.
-- When a task needs a temporary file, such as a script file, create it in Kilo's temporary folder, which the `bash`
-  tool description names. Every agent may create and change files there without approval.
-  Remove the temporary files that the task created, unless they are a requested deliverable.
+- When a task needs a temporary file, such as a script file, create it in the temporary folder,
+  `~/AppData/Local/Temp`, or in Kilo's folder inside it, which the `bash` tool description names. Every agent can
+  read files there without approval. Every agent except `plan` and `explore` can create and change files there
+  without approval. Shell commands such as `cd`, `mkdir`, and `cat` can use the folder without approval.
+  In file-tool paths, write the folder as `~/AppData/Local/Temp`. Git Bash maps `/tmp` to the same folder, but the
+  file tools resolve `/tmp` to `C:\tmp`.
+- Remove the temporary files that the task created, unless they are a requested deliverable. Give each `rm` command
+  one path, such as `rm -rf ~/AppData/Local/Temp/kilo/<name>`. The configuration asks before or denies a delete
+  that names more than one path, or a path with a variable, quote, brace, `..`, or redirection.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

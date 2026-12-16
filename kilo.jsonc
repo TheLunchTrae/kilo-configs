@@ -33,6 +33,10 @@
       "secrets": "deny",
       "secrets/*": "deny"
     },
+    "external_directory": {
+      "*/AppData/Local/Temp/*": "allow",
+      "?:/tmp/*": "allow"
+    },
     "bash": {
       "*": "allow",
       "cargo login *": "ask",
@@ -256,6 +260,32 @@
       "python3 -m twine upload *": "deny",
       "rm -fr*": "deny",
       "rm -rf*": "deny",
+      "rm -? */AppData/Local/Temp/?*": "allow",
+      "rm -rf */AppData/Local/Temp/?*": "allow",
+      "rm -? /tmp/?*": "allow",
+      "rm -rf /tmp/?*": "allow",
+      "rm -? * ?*": "ask",
+      "rm -rf * ?*": "deny",
+      "rm -? *\t*": "ask",
+      "rm -rf *\t*": "deny",
+      "rm -? *$*": "ask",
+      "rm -rf *$*": "deny",
+      "rm -? *`*": "ask",
+      "rm -rf *`*": "deny",
+      "rm -? *'*": "ask",
+      "rm -rf *'*": "deny",
+      "rm -? *\"*": "ask",
+      "rm -rf *\"*": "deny",
+      "rm -? *{*": "ask",
+      "rm -rf *{*": "deny",
+      "rm -? *>*": "ask",
+      "rm -rf *>*": "deny",
+      "rm -? *..*": "ask",
+      "rm -rf *..*": "deny",
+      "rm -? */./*": "ask",
+      "rm -rf */./*": "deny",
+      "rm -? *//*": "ask",
+      "rm -rf *//*": "deny",
       "twine upload *": "deny",
       "uv publish *": "deny",
       "yarn npm publish *": "deny",
@@ -268,7 +298,7 @@
     },
     "edit": {
       "*": "ask",
-      "*/AppData/Local/Temp/kilo/*": "allow"
+      "*/AppData/Local/Temp/*": "allow"
     },
     "task": {
       "*": "deny"
@@ -327,8 +357,7 @@
       "color": "#8AEEF7",
       "permission": {
         "edit": {
-          "*": "deny",
-          "*/AppData/Local/Temp/kilo/*": "allow"
+          "*": "deny"
         },
         "agent_manager": "deny"
       }

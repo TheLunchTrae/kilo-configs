@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
@@ -15,14 +15,35 @@ interface BashRun {
 }
 
 const config = parse(await readFile(new URL('../kilo.jsonc', import.meta.url), 'utf8')) as { permission: Permission };
+// In the temporary folder, `rm -rf`, `rm -r`, and `rm -f` run without approval for one plain path. Each path below
+// can reach past that path, so the delete keeps the rule that applies outside the temporary folder.
+const temporaryBypasses = [
+  'kilo/build ~',
+  'kilo/build\t~',
+  'kilo$IFS~',
+  '`pwd`/build',
+  "$'\\x2e\\x2e'/build",
+  "'.'./build",
+  '"."./build',
+  '{.,}./build',
+  'kilo/build>~/.bashrc',
+  '../..',
+  '.\\./.\\./build',
+  '/',
+];
 
 /** Writes an inert Kilo project with the given permissions and returns a runner for bash calls. */
 async function bashFixture(t: TestContext, permission: Permission) {
   const binary = nativeBinary();
   const root = await mkdtemp(join(tmpdir(), 'kilo-clean-policy-'));
   t.after(() => rm(root, { recursive: true, force: true }));
+  // The home folder is outside the project, so Kilo checks paths below it, such as the temporary folder.
+  const project = join(root, 'project');
+  const home = join(root, 'home');
+  await mkdir(project);
+  await mkdir(home);
   await writeFile(
-    join(root, 'kilo.json'),
+    join(project, 'kilo.json'),
     JSON.stringify({
       // The native parser and permission evaluator run, but no command can execute.
       shell: '/bin/false',
@@ -39,12 +60,12 @@ async function bashFixture(t: TestContext, permission: Permission) {
   );
   const env = {
     PATH: process.env.PATH,
-    HOME: root,
+    HOME: home,
     XDG_CONFIG_HOME: join(root, 'config'),
     XDG_DATA_HOME: join(root, 'data'),
     XDG_STATE_HOME: join(root, 'state'),
     XDG_CACHE_HOME: join(root, 'cache'),
-    KILO_TEST_HOME: root,
+    KILO_TEST_HOME: home,
     KILO_DB: join(root, 'db.sqlite'),
     KILO_DISABLE_AUTOUPDATE: 'true',
     KILO_DISABLE_MODELS_FETCH: 'true',
@@ -68,7 +89,7 @@ async function bashFixture(t: TestContext, permission: Permission) {
           '--params',
           JSON.stringify({ command, description: command }),
         ],
-        { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
+        { cwd: project, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
       );
       let stdout = '';
       let stderr = '';
@@ -114,6 +135,8 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['sed -n 1,5p README.md', true],
     ['git add README.md', true],
     ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', true],
+    ['rm -rf ~/AppData/Local/Temp/kilo/build', true],
+    ['rm -rf /tmp/kilo-build', true],
     ['rm -rf build', false],
     ['rm -fr build', false],
     ['echo done && rm -rf build', false],
@@ -139,6 +162,11 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['git reset origin/main --hard', false],
     ['npm unpublish fixture@1.0.0', false],
     ['kubectl delete pod fixture', false],
+    ['rm -fr ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -rf ~/AppData/Local/Temp', false],
+    ['rm -rf "$TEMP/$EMPTY"', false],
+    ['rm -rf /tmp/kilo-build ~', false],
+    ...temporaryBypasses.map((path): [string, boolean] => [`rm -rf ~/AppData/Local/Temp/${path}`, false]),
   ];
   const results = await run(cases.map(([command]) => command));
   for (const [index, [command, eligible]] of cases.entries()) {
@@ -161,11 +189,12 @@ test('Kilo shell policy runs everyday commands without approval', async (t) => {
     return;
   }
   // Rules that ask, including Kilo's external-directory check, become denies, so a command passes only when nothing
-  // would ask for approval.
+  // would ask for approval. The configured external-directory allows still apply.
   const bash = Object.fromEntries(
     Object.entries(config.permission.bash).map(([pattern, action]) => [pattern, action === 'ask' ? 'deny' : action]),
   );
-  const run = await bashFixture(t, { ...config.permission, bash, external_directory: 'deny' });
+  const external_directory = { '*': 'deny', ...(config.permission.external_directory as Record<string, string>) };
+  const run = await bashFixture(t, { ...config.permission, bash, external_directory });
   const cases: [string, boolean][] = [
     ['git switch main', true],
     ['git checkout main', true],
@@ -177,6 +206,13 @@ test('Kilo shell policy runs everyday commands without approval', async (t) => {
     ['sed -i s/a/b/ README.md', true],
     ['tee notes.txt', true],
     ['curl https://example.invalid/', true],
+    ['rm -rf ~/AppData/Local/Temp/kilo/build', true],
+    ['rm -r ~/AppData/Local/Temp/kilo/build', true],
+    ['rm -f ~/AppData/Local/Temp/kilo/notes.txt', true],
+    ['rm ~/AppData/Local/Temp/kilo/notes.txt', true],
+    ['mkdir -p ~/AppData/Local/Temp/kilo/build', true],
+    ['cat ~/AppData/Local/Temp/kilo/notes.txt', true],
+    ['cd ~/AppData/Local/Temp/kilo && ls', true],
     ['git push', false],
     ['git checkout -- README.md', false],
     ['git stash drop', false],
@@ -184,6 +220,9 @@ test('Kilo shell policy runs everyday commands without approval', async (t) => {
     ['powershell -Command "Remove-Item -Recurse dist"', false],
     ['docker volume rm fixture', false],
     ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', false],
+    ['cat ~/notes.txt', false],
+    ['cat ../notes.txt', false],
+    ...temporaryBypasses.map((path): [string, boolean] => [`rm -f ~/AppData/Local/Temp/${path}`, false]),
   ];
   const results = await run(cases.map(([command]) => command));
   for (const [index, [command, runsWithoutApproval]] of cases.entries()) {
