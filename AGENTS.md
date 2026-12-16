@@ -161,19 +161,22 @@ requirements.
 
 ## Shell Safety
 
-Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
-development commands.
-The configuration denies in-place shell edits and web requests and retains destructive-command denies.
+Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, branch
+deletion, `rm` with options, PowerShell and `cmd`, commands that discard uncommitted work, database and container
+volume drops, and other deletes an agent might need.
+It denies rarely needed destructive commands and package publishing.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
 configuration blocks.
 
 - Commands that delete files or directories, other than files the task created inside the worktree. This includes
-  `rm -r`, `git clean`, `find -delete`, and `xargs rm`. `rm` without options can delete files without a prompt.
+  `rm -r`, `git clean`, `find -delete`, `xargs rm`, `rimraf`, and PowerShell `Remove-Item`. `rm` without options
+  can delete files without a prompt.
   Apply this rule before each `rm` command.
 - Commands that discard uncommitted work, such as `git reset --hard`, `git checkout` or `git restore` on worktree
-  paths, `git stash drop`, `git stash clear`, and forced branch switches.
+  paths, `git stash drop`, `git stash clear`, and forced branch switches. Use `git switch` to change branches,
+  because a `git checkout` argument can also name a path.
 - Commands that rewrite or remove pushed history, such as force pushes, pushes that delete branches or tags,
   `git filter-branch`, `git filter-repo`, reflog expiry, and object pruning. Rebase or amend only unpushed commits.
 - Commands that merge, close, or delete pull requests, issues, releases, repositories, or other GitHub resources.
@@ -181,7 +184,7 @@ configuration blocks.
 - Commands that drop or reset databases, prune container volumes, or delete cluster or cloud resources.
 - Commands that run downloaded content, such as piping `curl` or `wget` output into a shell or interpreter.
 - Commands that write outside the worktree, including dotfiles, global configuration, global package installs, and
-  other repositories.
+  other repositories. A linked worktree that the task adds with `git worktree add` is part of the task's worktree.
 - `sudo`, disk and filesystem tools, recursive permission or ownership changes, shutdowns, restarts, and commands
   that stop processes the task did not start.
 - Commands that read, print, or copy secret values, credentials, or `.env` contents. Shell reads skip the `read`
@@ -216,15 +219,12 @@ Names can differ between hosts; the names below identify the corresponding Kilo 
 | Read complete files or list directories | `read` | `cat`, `less`, `ls`, `tree` |
 | Find file paths | `glob` | `find`, `fd` |
 | Search file contents | `grep` | Shell `grep`, `rg`, `ag`, `git grep` |
-| Create or modify files | `write`, `edit`, `apply_patch` | `sed -i`, in-place `awk`, `tee`, `touch` (denied) |
-| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` (denied) |
+| Create or modify files | `write`, `edit`, `apply_patch` | `sed -i`, in-place `awk`, `tee`, `touch` |
+| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` |
 
-The `grep` tool is distinct from the shell command with the same name. Shell reads and searches are available for
-work that the dedicated tools fit poorly, such as a search inside a pipeline. Some of them ask for approval.
-The secret-access rule in Shell Safety applies to them. The configuration denies the shell commands marked in the
-table. Use the dedicated tool in their place. `sed` and `awk` remain available as text filters, such as
-`git log --oneline | awk '{print $1}'`, like the helpers `head`, `tail`, `wc`, `sort`, `cut`, and `jq`.
-`curl` to `localhost` or `127.0.0.1` asks for approval, for checks against a local server.
+The `grep` tool is distinct from the shell command with the same name. The shell equivalents are available for work
+that the dedicated tools fit poorly, such as a search inside a pipeline or a request to a local server. Some of them
+ask for approval. The secret-access rule in Shell Safety applies to them.
 A role can have a narrower tool or shell policy than this section describes. That policy takes precedence.
 For example, the `explore` agent permits only
 single read-only commands, with no pipelines, command chains, or scripts. Use the dedicated tools there.
@@ -240,9 +240,9 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - Role, scope, permission, approval, secret-access, and shell safety rules apply to everything a script does.
   A read-only role does not change project files, directly or through a script; it writes only temporary files, in
   the temporary folder below. A script does not read a path that the `read` tool denies.
-- Commands outside the configured allows ask the user for approval. Some runners, such as `node`, `python`, `bun`,
-  `npx`, and `go run`, are allowed and do not ask. Before running a script, state what it does. These rules apply
-  whether or not a prompt appears. If the user denies the script, do not get the same result another way.
+- Most commands run without approval, including runners such as `node`, `python`, `bun`, `npx`, and `go run`. Before
+  running a script, state what it does. These rules apply whether or not a prompt appears. If the user denies the
+  script, do not get the same result another way.
 - For actions that Shell Safety lists, get that specific approval first.
 - File changes from a shell command or a script skip the `edit` permission and the comment guard.
   Inspect the resulting diff.
