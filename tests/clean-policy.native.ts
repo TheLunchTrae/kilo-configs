@@ -1,29 +1,32 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { type TestContext, test } from 'node:test';
 import { parse } from 'jsonc-parser';
 import { nativeBinary } from './native-host.ts';
 
-test('Kilo shell policy permits everyday commands and rejects destructive commands', async (t) => {
-  if (process.platform !== 'linux') {
-    t.skip('The inert /bin/false shell fixture requires Linux.');
-    return;
-  }
+type Permission = Record<string, unknown> & { bash: Record<string, string> };
+interface BashRun {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+const config = parse(await readFile(new URL('../kilo.jsonc', import.meta.url), 'utf8')) as { permission: Permission };
+
+/** Writes an inert Kilo project with the given permissions and returns a runner for bash calls. */
+async function bashFixture(t: TestContext, permission: Permission) {
   const binary = nativeBinary();
   const root = await mkdtemp(join(tmpdir(), 'kilo-clean-policy-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const config = parse(await readFile(new URL('../kilo.jsonc', import.meta.url), 'utf8')) as {
-    permission: Record<string, unknown>;
-  };
   await writeFile(
     join(root, 'kilo.json'),
     JSON.stringify({
       // The native parser and permission evaluator run, but no command can execute.
       shell: '/bin/false',
-      permission: config.permission,
+      permission,
       model: 'openai/native-fixture',
       enabled_providers: ['openai'],
       provider: {
@@ -50,6 +53,51 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     KILO_DISABLE_CLAUDE_CODE: 'true',
     KILO_EXPERIMENTAL_DISABLE_FILEWATCHER: 'true',
   };
+  // debug agent enforces deny via the native matcher; ask does not prompt here.
+  const run = (command: string) =>
+    new Promise<BashRun>((resolve, reject) => {
+      const child = spawn(
+        binary,
+        [
+          'debug',
+          'agent',
+          'code',
+          '--pure',
+          '--tool',
+          'bash',
+          '--params',
+          JSON.stringify({ command, description: command }),
+        ],
+        { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
+      );
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));
+      child.on('error', reject);
+      child.on('close', (status) => resolve({ status, stdout, stderr }));
+    });
+  // Each native start takes seconds, so a few run at once. The first start creates the database, so it runs alone.
+  return async (commands: readonly string[]) => {
+    const results: BashRun[] = [await run(commands[0] ?? '')];
+    let next = 1;
+    const worker = async () => {
+      while (next < commands.length) {
+        const index = next++;
+        results[index] = await run(commands[index] ?? '');
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
+    return results;
+  };
+}
+
+test('Kilo shell policy permits everyday commands and rejects destructive commands', async (t) => {
+  if (process.platform !== 'linux') {
+    t.skip('The inert /bin/false shell fixture requires Linux.');
+    return;
+  }
+  const run = await bashFixture(t, config.permission);
   const cases: [string, boolean][] = [
     ['wc -l README.md', true],
     ['git log --oneline | sort | uniq -c', true],
@@ -94,32 +142,62 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['pnpm publish', false],
     ['yarn npm publish', false],
     ['dotnet nuget push fixture.nupkg', false],
+    ['twine upload dist/fixture.tar.gz', false],
+    ['git reset origin/main --hard', false],
     ['npm unpublish fixture@1.0.0', false],
     ['kubectl delete pod fixture', false],
   ];
-  for (const [command, eligible] of cases) {
+  const results = await run(cases.map(([command]) => command));
+  for (const [index, [command, eligible]] of cases.entries()) {
     await t.test(command, () => {
-      // debug agent enforces deny via the native matcher; ask does not prompt here.
-      const result = spawnSync(
-        binary,
-        [
-          'debug',
-          'agent',
-          'code',
-          '--pure',
-          '--tool',
-          'bash',
-          '--params',
-          JSON.stringify({ command, description: command }),
-        ],
-        { cwd: root, env, encoding: 'utf8', timeout: 30_000 },
-      );
-      assert.ifError(result.error);
+      const result = results[index];
       if (eligible) {
         assert.equal(result.status, 0, `${command}: ${result.stderr}`);
         assert.match(result.stdout, /"tool": "bash"/);
       } else {
         assert.notEqual(result.status, 0, `${command}: destructive command reached shell`);
+        assert.match(result.stderr, /permission|ruleset/i);
+      }
+    });
+  }
+});
+
+test('Kilo shell policy runs everyday Git commands without approval', async (t) => {
+  if (process.platform !== 'linux') {
+    t.skip('The inert /bin/false shell fixture requires Linux.');
+    return;
+  }
+  // Rules that ask, including Kilo's external-directory check, become denies, so a command passes only when nothing
+  // would ask for approval.
+  const bash = Object.fromEntries(
+    Object.entries(config.permission.bash).map(([pattern, action]) => [pattern, action === 'ask' ? 'deny' : action]),
+  );
+  const run = await bashFixture(t, { ...config.permission, bash, external_directory: 'deny' });
+  const cases: [string, boolean][] = [
+    ['git switch main', true],
+    ['git checkout main', true],
+    ['git checkout -b topic', true],
+    ['git worktree add -b topic ../topic', true],
+    ['git commit -m "Clean up imports and restore parser behavior"', true],
+    ['git stash', true],
+    ['gh pr checkout 12', true],
+    ['git push', false],
+    ['git checkout -- README.md', false],
+    ['git stash drop', false],
+    ['rm -r dist', false],
+    ['powershell -Command "Remove-Item -Recurse dist"', false],
+    ['docker volume rm fixture', false],
+    ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', false],
+  ];
+  const results = await run(cases.map(([command]) => command));
+  for (const [index, [command, runsWithoutApproval]] of cases.entries()) {
+    await t.test(command, () => {
+      const result = results[index];
+      if (runsWithoutApproval) {
+        assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+        assert.match(result.stdout, /"tool": "bash"/);
+      } else {
+        assert.notEqual(result.status, 0, `${command}: ran without approval`);
         assert.match(result.stderr, /permission|ruleset/i);
       }
     });

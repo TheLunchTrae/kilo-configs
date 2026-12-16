@@ -109,42 +109,53 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `git push *` over flag variants, and use a command boundary for short names: `rm *` must not match `rmdir`.
   Kilo's built-in shell rules come before the global rules, so the default also overrides the built-in asks.
   `*.env*` and `printenv *` restore the built-in asks for environment-file reads and environment output. `*.env*`
-  matches every command that contains `.env`, also `process.env` and `os.environ` in inline scripts.
+  matches every command that contains `.env`: also `.env.example`, which the built-in rules allow, and `process.env`
+  and `os.environ` in inline scripts.
   The native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default
   does not reach them.
-- Remote changes ask: `git push`, Git global options before `push` such as `git -C <dir> push`, `gh` commands
-  other than the allowed reads, npm registry, account, configuration, and token commands, `cargo login`, `logout`,
-  and `owner`, and `composer config`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like
-  `git push`. The allowed `gh` reads are `issue list`, `status`, and `view`; `pr checks`, `diff`, `list`, `status`,
-  and `view`; `release list` and `view`; `repo view`; `run list`, `view`, and `watch`; `search`; `workflow list` and
-  `view`; and `api`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also
-  matches `--field` and `--raw-field`. A `-X GET` read and a GraphQL query with `-f` also ask.
+- Remote, account, and global configuration changes ask: `git push` and `git lfs push`, Git global options before
+  `push` such as `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply`
+  and `destroy`, npm registry, account, configuration, and token commands, `cargo login`, `logout`, and `owner`,
+  `composer config`, and `git config` with `--global` or `--system`. The push rule for global options also asks
+  for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like `git push`.
+  The allowed `gh` commands are `--version`; `auth status`; `issue list`, `status`, and `view`; `label list`;
+  `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and `view`;
+  `repo clone` and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`; and
+  `api`. They ask again for `auth status` with `-t` or `--show-token`, `pr checkout` with `-f` or `--force`, and
+  `release download --clobber`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f`
+  rule also matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET`
+  read and a GraphQL query with `-f` also ask.
 - Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch creation and switches,
   and worktrees. These Git rules ask because they discard uncommitted work, remove references, or stage ignored
-  files: `git checkout` with `--`, with an argument that contains `.`, or with `-f` or `--force` and its
-  abbreviations; `git switch` with `-f`, `--force`, `--force-create`, or `--discard-changes` and its abbreviations;
-  `git restore`, except `git restore --staged` without `-W` or `--worktree`; `git stash drop`; `git update-ref`;
-  plain `git worktree remove`; Git global options before `reset --hard` or `clean`; and `git add` with `-f` or
-  `--force`. The `.` rule matches `.`, `./src`, and file names with an extension. Branch names cannot start with
-  `.`, but the rule also asks for names such as `release-1.2`. Not matched: `git checkout` paths without `.` or
-  `--`, such as `git checkout Makefile`; option groups such as `-qf`; `-p` and `--patch`; and `-B`.
+  files: `git checkout` with `--`, with an argument that contains `.` or ends in `/`, or with `-f` or `--force` and
+  its abbreviations; `git switch` with `-f`, `--force`, `--force-create`, or `--discard-changes` and its
+  abbreviations; `git restore`, except `git restore --staged` without `-W` or `--worktree`; `git rm` with `-f`, one
+  letter before `f`, or `--force`; `git stash drop`; `git update-ref`; plain `git worktree remove`; Git global
+  options before `reset --hard` or `clean`; and `git add` with `-f` or `--force`. The `.` rule matches `.`, `./src`,
+  and file names with an extension. Branch names cannot start with `.`, but the rule also asks for names such as
+  `release-1.2`. Not matched: `git checkout` paths without `.`, `--`, or a trailing `/`, such as
+  `git checkout Makefile` and `git checkout HEAD src`; option groups such as `-qf`; `-p` and `--patch`; `-B`; and
+  `git worktree add -B`, which also resets an existing branch.
   Root `AGENTS.md` tells agents to use `git switch` to change branches. Kilo ignores case on Windows, so a `-B` or
   `-C` rule would also ask for `-b` and `-c`. `git checkout -B` and `git switch -C` therefore run without approval
   and can reset an existing branch; its old commit stays in the reflog. On Windows, `-w` in a `git restore --staged`
   path and `-x` in a `gh api` path also ask.
   `git branch *` asks for options that delete, force, or overwrite a branch: `-d`, `-D`, one letter before either,
   `--delete`, `-f`, `--forc` and `--force`, `-M`, and `-C`. Not matched: other option groups such as `-qf`, `-mf`,
-  `-qM`, and `-vqD`. Kilo ignores case on Windows, so `-m` and `-c` also ask there.
+  `-qM`, and `-vqD`. Kilo ignores case on Windows, so `-m` and `-c` also ask there. `xargs` asks before it runs
+  `git branch`. `git tag` asks for `-d` after the tag name and for abbreviations of `--delete`.
   `git reflog write` asks; check new Git releases for other subcommands that write the reflog.
-- Deny Git and GitHub deletes that agents rarely need: reflog `delete`, `drop`, and `expire`, `git stash clear`, tag
-  deletion, `git remote remove`, forced worktree removal, mirror and prune pushes, `git prune`, `git gc --prune`,
-  `git fetch --prune-tags` and its `--prune-` abbreviation, and `gh` deletes of codespaces, gists, SSH and GPG keys,
-  issues, labels, projects and their items and fields, repository autolinks, releases, release assets, deploy keys,
-  workflow runs, secrets, and variables, including the `gh secret remove` and `gh variable remove` aliases.
+- Deny `git reset --hard`, also after other arguments, `git clean`, and Git and GitHub deletes that agents rarely
+  need: reflog `delete`, `drop`, and `expire`, `git stash clear`, tag deletion, `git remote remove`, forced worktree
+  removal, mirror and prune pushes, `git prune`, `git gc --prune`, `git fetch --prune-tags` and its `--prune-`
+  abbreviation, and `gh` deletes of codespaces, gists, SSH and GPG keys, issues, labels, projects and their items
+  and fields, repository autolinks, releases, release assets, deploy keys, workflow runs, secrets, and variables,
+  including the `gh secret remove` and `gh variable remove` aliases.
   `git fetch -P` is not denied, because on Windows that rule would also deny `-p`.
   Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
   `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`,
-  `dotnet nuget push`, `dotnet nuget delete`, and `twine upload` through `python -m` and `python3 -m`.
+  `dotnet nuget push`, `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`,
+  `uv publish`, `poetry publish`, `hatch publish`, `gem push`, `deno publish`, and `vsce publish`.
   Not matched: options before the subcommand, such as `npm --registry <url> publish`.
 - Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
   `wget`. `sed` and `awk` run as text filters. Their in-place denies match `-i`, one letter before `i` such as
@@ -154,28 +165,36 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `allow`: the patterns also match other hosts whose URL contains those words. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space,
   in any position, and for `$` or backtick expansions. `rm -rf` and `rm -fr` are denied. `find` asks for its
-  delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks.
-  Kilo's shell permission patterns render `$'...'` as `_'...'`, so those exceptions miss it.
+  delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and
+  `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also through `npx`.
+  Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
   Kilo's external-directory check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`,
   `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded directory as project paths. It allows
   Kilo's temporary and tool-output directories without a prompt. Root `AGENTS.md` sends temporary files to the
   temporary folder, `os.tmpdir()` plus `kilo`, and `tests/temp-folder.native.ts` checks that `code` and `general`
   write there without approval. `tests/native-modes.native.ts` checks that read-only agents write there but not in
   the project. It also allows discovered skill directories outside Kilo's configuration directories, such as
-  `~/.agents/skills/<name>/`.
+  `~/.agents/skills/<name>/`. Commands and edits in a sibling worktree such as `../topic` ask through this check.
+  `git worktree add ../topic` and `git -C ../topic` do not. Agent Manager worktrees live in `.kilo/worktrees/` inside
+  the project, so they do not ask either.
+- Data loss outside Git asks: Docker prune commands, `docker volume rm` and `remove`, `docker compose down` and
+  `docker-compose down` with `-v` or `--volumes`, `dotnet ef database drop`, Doctrine `:drop` commands,
+  `prisma migrate reset`, `--force-reset`, `--accept-data-loss`, and `dropdb`. The Doctrine, Prisma, and option
+  rules match anywhere in a command, such as `php bin/console doctrine:database:drop`.
 - These rules target ordinary commands, not obfuscation or wrappers. Not matched: options before a Git subcommand
   other than `push`, `reset --hard`, and `clean`; wrappers such as `command`, `env`, `bash -c`, and `sh -c`; and
   quoted, escaped, and brace-expanded options. Interpreters such as `node`, `python`, and `npx` run any code.
-  Other remote, cloud, container, and database commands run without approval. Root `AGENTS.md` Shell Safety lists
-  the commands agents must not run without specific approval, and its authorization rules cover commits, pushes,
-  and other externally visible actions. Agents run project scripts through the shell, so `shell.env` scrubbing
-  covers them.
+  Other cloud, container, and database commands run without approval, such as `aws s3 rm`, `kubectl apply`, and
+  SQL that a database client runs. Root `AGENTS.md` Shell Safety lists the commands agents must not run without
+  specific approval, and its authorization rules cover commits, pushes, and other externally visible actions.
+  Agents run project scripts through the shell, so `shell.env` scrubbing covers them.
 - Keep permissions minimal. Prefer a tool-prefix allow with explicit approval or denial exceptions when it needs fewer
   rules than an allowlist of subcommands. Put broad allows before their exceptions. Use a scoped allowlist when it
   needs fewer rules or the exceptions cannot express the required boundaries. Preserve task authorization and safety
   requirements. Add a rule only when it changes behavior; never restate a default or an inherited rule.
-- Read-only agents inherit the global shell policy. Their prompts forbid commands that change tracked files, Git
-  state, or remote services. Reviewers and the planner can run existing tests and checks.
+- Read-only agents inherit the global shell policy, so it lets them change local Git state. Their prompts forbid
+  commands that change tracked files, Git state, or remote services. Reviewers and the planner can run existing
+  tests and checks.
   Root `AGENTS.md` prefers the native `read`, `grep`, and `glob` tools for file reads, listings, and searches.
   Native read-only modes retain their stricter shell ceilings.
 - The native `code` agent is the primary integrator. Planner/reviewers are read-only leaves that write only
