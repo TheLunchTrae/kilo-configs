@@ -209,7 +209,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - Restart the server after editing prompts or native files. Existing sessions may retain model selections.
 - `/tools` is read-only. It omits MCP tools, and its agent access lists omit hidden agents such as `compaction`
   and `title`.
-- Keep GitHub/Playwright MCP typed and disabled without credential interpolation. Do not inspect secrets for verification.
+- Keep the GitHub MCP typed and disabled without credential interpolation. Do not inspect secrets for verification.
+  The Playwright MCP is enabled, and its tools run without approval. The planner and reviewers deny them.
 
 ## Plugin tooling
 

@@ -22,8 +22,7 @@
     },
     "playwright": {
       "type": "local",
-      "command": ["npx", "@playwright/mcp@latest"],
-      "enabled": false
+      "command": ["npx", "@playwright/mcp@latest"]
     }
   },
   "permission": {
@@ -230,8 +229,7 @@
       "*": "deny"
     },
     "agent_manager": "ask",
-    "github_*": "ask",
-    "playwright_*": "ask"
+    "github_*": "ask"
   },
   "agent": {
     "code": {
