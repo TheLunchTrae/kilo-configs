@@ -157,12 +157,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `dotnet nuget push`, `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`,
   `uv publish`, `poetry publish`, `hatch publish`, `gem push`, `deno publish`, and `vsce publish`.
   Not matched: options before the subcommand, such as `npm --registry <url> publish`.
-- Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
-  `wget`. `sed` and `awk` run as text filters. Their in-place denies match `-i`, one letter before `i` such as
-  `-ni`, `--in-place`, and `inplace`. Not matched: longer option groups, the `sed` `w` and `e` commands, and `awk`
-  output redirection, pipes, and `system()`. `curl` to `localhost` or `127.0.0.1` asks, so an agent can check a
-  local server. Those two rules follow the `curl *` deny because the last match wins. Keep them at `ask`, not
-  `allow`: the patterns also match other hosts whose URL contains those words. Keep native tools available.
+- Shell edits and web requests, such as in-place `sed` and `awk`, `tee`, `touch`, `curl`, and `wget`, run without
+  approval like other local commands. They skip the `edit` rules and the comment guard. Root `AGENTS.md` Tool
+  Selection prefers the native edit and web tools. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space,
   in any position, and for `$` or backtick expansions. `rm -rf` and `rm -fr` are denied. `find` asks for its
   delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and
@@ -192,9 +189,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   rules than an allowlist of subcommands. Put broad allows before their exceptions. Use a scoped allowlist when it
   needs fewer rules or the exceptions cannot express the required boundaries. Preserve task authorization and safety
   requirements. Add a rule only when it changes behavior; never restate a default or an inherited rule.
-- Read-only agents inherit the global shell policy, so it lets them change local Git state. Their prompts forbid
-  commands that change tracked files, Git state, or remote services. Reviewers and the planner can run existing
-  tests and checks.
+- Read-only agents inherit the global shell policy, so it lets them edit files and change local Git state through
+  the shell. Their prompts forbid commands that change tracked files, Git state, or remote services. Reviewers and
+  the planner can run existing tests and checks.
   Root `AGENTS.md` prefers the native `read`, `grep`, and `glob` tools for file reads, listings, and searches.
   Native read-only modes retain their stricter shell ceilings.
 - The native `code` agent is the primary integrator. Planner/reviewers are read-only leaves that write only

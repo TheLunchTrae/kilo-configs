@@ -112,15 +112,6 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['git log --oneline | awk "{print NR}"', true],
     ['sed -n 1,5p README.md', true],
     ['git add README.md', true],
-    ['curl http://localhost:3000/health', true],
-    ['sed -i s/a/b/ README.md', false],
-    ['sed -ni s/a/b/ README.md', false],
-    ['sed -E -i s/a/b/ README.md', false],
-    ['gawk -i inplace "{print}" README.md', false],
-    ['awk -i inplace "{print}" README.md', false],
-    ['sed --in-place s/a/b/ README.md', false],
-    ['sed -i.bak s/a/b/ README.md', false],
-    ['curl https://example.invalid/', false],
     ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', true],
     ['rm -rf build', false],
     ['rm -fr build', false],
@@ -162,7 +153,7 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
   }
 });
 
-test('Kilo shell policy runs everyday Git commands without approval', async (t) => {
+test('Kilo shell policy runs everyday commands without approval', async (t) => {
   if (process.platform !== 'linux') {
     t.skip('The inert /bin/false shell fixture requires Linux.');
     return;
@@ -181,6 +172,9 @@ test('Kilo shell policy runs everyday Git commands without approval', async (t) 
     ['git commit -m "Clean up imports and restore parser behavior"', true],
     ['git stash', true],
     ['gh pr checkout 12', true],
+    ['sed -i s/a/b/ README.md', true],
+    ['tee notes.txt', true],
+    ['curl https://example.invalid/', true],
     ['git push', false],
     ['git checkout -- README.md', false],
     ['git stash drop', false],

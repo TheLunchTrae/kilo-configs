@@ -164,7 +164,7 @@ requirements.
 Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, branch
 deletion, `rm` with options, PowerShell and `cmd`, commands that discard uncommitted work, database and container
 volume drops, and other deletes an agent might need.
-It denies rarely needed destructive commands, package publishing, in-place shell edits, and web requests.
+It denies rarely needed destructive commands and package publishing.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
@@ -219,15 +219,12 @@ Names can differ between hosts; the names below identify the corresponding Kilo 
 | Read complete files or list directories | `read` | `cat`, `less`, `ls`, `tree` |
 | Find file paths | `glob` | `find`, `fd` |
 | Search file contents | `grep` | Shell `grep`, `rg`, `ag`, `git grep` |
-| Create or modify files | `write`, `edit`, `apply_patch` | `sed -i`, in-place `awk`, `tee`, `touch` (denied) |
-| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` (denied) |
+| Create or modify files | `write`, `edit`, `apply_patch` | `sed -i`, in-place `awk`, `tee`, `touch` |
+| Retrieve web information | `webfetch`, `websearch` | `curl`, `wget` |
 
-The `grep` tool is distinct from the shell command with the same name. Shell reads and searches are available for
-work that the dedicated tools fit poorly, such as a search inside a pipeline. Some of them ask for approval.
-The secret-access rule in Shell Safety applies to them. The configuration denies the shell commands marked in the
-table. Use the dedicated tool in their place. `sed` and `awk` remain available as text filters, such as
-`git log --oneline | awk '{print $1}'`, like the helpers `head`, `tail`, `wc`, `sort`, `cut`, and `jq`.
-`curl` to `localhost` or `127.0.0.1` asks for approval, for checks against a local server.
+The `grep` tool is distinct from the shell command with the same name. The shell equivalents are available for work
+that the dedicated tools fit poorly, such as a search inside a pipeline or a request to a local server. Some of them
+ask for approval. The secret-access rule in Shell Safety applies to them.
 A role can have a narrower tool or shell policy than this section describes. That policy takes precedence.
 For example, the `explore` agent permits only
 single read-only commands, with no pipelines, command chains, or scripts. Use the dedicated tools there.
