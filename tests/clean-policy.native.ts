@@ -87,6 +87,7 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['gh pr merge 12 --squash', false],
     ['gh repo delete example-invalid/does-not-exist --yes', false],
     ['gh release delete v1.0.0 --yes', false],
+    ['gh secret remove EXAMPLE_TOKEN', false],
     ['npm publish', false],
     ['pnpm publish', false],
     ['npm unpublish fixture@1.0.0', false],
