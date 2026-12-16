@@ -15,21 +15,27 @@ interface BashRun {
 }
 
 const config = parse(await readFile(new URL('../kilo.jsonc', import.meta.url), 'utf8')) as { permission: Permission };
-// In the temporary folder, `rm -rf`, `rm -r`, and `rm -f` run without approval for one plain path. Each path below
-// can reach past that path, so the delete keeps the rule that applies outside the temporary folder.
+// In the temporary folder, `rm -rf`, `rm -r`, and `rm -f` run without approval for one plain path. Each argument
+// list below can reach past that path, so the delete keeps the rule that applies outside the temporary folder.
 const temporaryBypasses = [
-  'kilo/build ~',
-  'kilo/build\t~',
-  'kilo$IFS~',
-  '`pwd`/build',
-  "$'\\x2e\\x2e'/build",
-  "'.'./build",
-  '"."./build',
-  '{.,}./build',
-  'kilo/build>~/.bashrc',
-  '../..',
-  '.\\./.\\./build',
-  '/',
+  '~/AppData/Local/Temp/kilo/build ~',
+  '~/AppData/Local/Temp/kilo/build README.md',
+  '~/AppData/Local/Temp/kilo/build\tREADME.md',
+  '~/AppData/Local/Temp/kilo$IFS~',
+  '~/AppData/Local/Temp/`pwd`/build',
+  "~/AppData/Local/Temp/$'\\x2e\\x2e'/build",
+  "~/AppData/Local/Temp/'.'./build",
+  '~/AppData/Local/Temp/"."./build',
+  '~/AppData/Local/Temp/{.,}./build',
+  '~/AppData/Local/Temp/.[.]/.[.]/build',
+  '~/AppData/Local/Temp/kilo/build>README.md',
+  '~/AppData/Local/Temp/kilo/build<README.md',
+  '~/AppData/Local/Temp/../..',
+  '~/AppData/Local/Temp/.\\./.\\./build',
+  '~/AppData/Local/Temp//',
+  'build<<<~/AppData/Local/Temp/kilo',
+  'build/AppData/Local/Temp/kilo',
+  '/tmp/kilo-build README.md',
 ];
 
 /** Writes an inert Kilo project with the given permissions and returns a runner for bash calls. */
@@ -165,8 +171,7 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['rm -fr ~/AppData/Local/Temp/kilo/build', false],
     ['rm -rf ~/AppData/Local/Temp', false],
     ['rm -rf "$TEMP/$EMPTY"', false],
-    ['rm -rf /tmp/kilo-build ~', false],
-    ...temporaryBypasses.map((path): [string, boolean] => [`rm -rf ~/AppData/Local/Temp/${path}`, false]),
+    ...temporaryBypasses.map((paths): [string, boolean] => [`rm -rf ${paths}`, false]),
   ];
   const results = await run(cases.map(([command]) => command));
   for (const [index, [command, eligible]] of cases.entries()) {
@@ -222,7 +227,36 @@ test('Kilo shell policy runs everyday commands without approval', async (t) => {
     ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', false],
     ['cat ~/notes.txt', false],
     ['cat ../notes.txt', false],
-    ...temporaryBypasses.map((path): [string, boolean] => [`rm -f ~/AppData/Local/Temp/${path}`, false]),
+  ];
+  const results = await run(cases.map(([command]) => command));
+  for (const [index, [command, runsWithoutApproval]] of cases.entries()) {
+    await t.test(command, () => {
+      const result = results[index];
+      if (runsWithoutApproval) {
+        assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+        assert.match(result.stdout, /"tool": "bash"/);
+      } else {
+        assert.notEqual(result.status, 0, `${command}: ran without approval`);
+        assert.match(result.stderr, /permission|ruleset/i);
+      }
+    });
+  }
+});
+
+test('Kilo shell policy asks before temporary-folder deletes that can reach other paths', async (t) => {
+  if (process.platform !== 'linux') {
+    t.skip('The inert /bin/false shell fixture requires Linux.');
+    return;
+  }
+  // Rules that ask become denies. The external-directory check allows every path, so only the shell rules decide.
+  const bash = Object.fromEntries(
+    Object.entries(config.permission.bash).map(([pattern, action]) => [pattern, action === 'ask' ? 'deny' : action]),
+  );
+  const run = await bashFixture(t, { ...config.permission, bash, external_directory: 'allow' });
+  const cases: [string, boolean][] = [
+    ['rm -f ~/AppData/Local/Temp/kilo/notes.txt', true],
+    ['rm -r /tmp/kilo-build', true],
+    ...temporaryBypasses.map((paths): [string, boolean] => [`rm -f ${paths}`, false]),
   ];
   const results = await run(cases.map(([command]) => command));
   for (const [index, [command, runsWithoutApproval]] of cases.entries()) {

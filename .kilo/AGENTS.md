@@ -57,7 +57,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Global `edit` and the read-only subagents also allow `*/AppData/Local/Temp/*`, the user's temporary folder on
   Windows, so they can write anywhere in it. The leading `*` also matches a `TEMP` path that names the user folder by
   its 8.3 short name. Kilo matches `edit` patterns against the path relative to the worktree, so absolute, `~`, and
-  `$HOME` patterns miss it.
+  `$HOME` patterns miss it. Outside a Git repository the worktree is `/`, so a pattern that starts with `..` misses
+  it too. The pattern also matches a project path that contains `/AppData/Local/Temp/`, such as a folder named `~`
+  that a file tool creates from a `~/AppData/Local/Temp` path. Root `AGENTS.md` gives file tools absolute paths.
   An agent without one asks before each edit. Native `plan` keeps its own plan-file guard, which Kilo applies after
   the global rules, so `plan` cannot write in the temporary folder. Kilo turns off the file tools of `explore`.
   Kilo applies global rules after the native `explore` deny-all, so `explore` needs its explicit `edit: { "*": deny }`.
@@ -166,18 +168,21 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   into a shell. Root `AGENTS.md` Tool Selection prefers the native edit and web tools. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
   any position, and for `$` or backtick expansions. Outside the temporary folder, `rm -rf` and `rm -fr` are denied.
-  `find` asks for its delete and
-  execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and `pwsh`) and `cmd`
-  ask, because they can delete recursively without `rm`. `rimraf` asks, also through `npx`, `pnpm dlx`, and `bunx`.
+  `find` asks for its delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell
+  (`powershell` and `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also
+  through `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
   In the temporary folder, `rm -rf` and `rm` with one single-letter option, such as `-r` or `-f`, run without
-  approval for one path that starts with `*/AppData/Local/Temp/` or `/tmp/`. The rules after those allows restore
-  the usual ask or deny when the command also contains a space or tab, `$`, a backtick, a quote, `{`, `>`, `..`,
-  `/./`, or `//`. These characters can add a second path, expand to another path, or redirect output. Kilo changes
-  backslashes to `/` in patterns and commands before it matches them, so `/./` and `//` also catch escaped dots such
-  as `.\./`, and `'` catches `$'...'`. `rm -fr` stays denied. `$TEMP` and `$TMP` paths get no allow, because a
-  variable can be empty or hold another path. The rules cannot block globs, so `rm -rf ~/AppData/Local/Temp/*` empties
-  the temporary folder. They match path text and do not follow links.
+  approval for one path that starts with `~/AppData/Local/Temp/` or `/tmp/`. The allows are anchored after the
+  option, so an earlier path such as `build<<<~/AppData/Local/Temp/x` does not match them. The rules after those
+  allows restore the usual ask or deny when the command also contains a space or tab, `$`, a backtick, a quote, `{`,
+  `[`, `<`, `>`, `..`, `/./`, or `//`. These characters can add a second path, expand to another path, or redirect
+  input or output. Kilo changes backslashes to `/` in patterns and commands before it matches them, so `/./` and `//`
+  also catch escaped dots such as `.\./`, and `'` catches `$'...'`. `rm -fr` stays denied. Absolute paths, such as
+  `C:/Users/...` or `/c/Users/...`, and `$TEMP` and `$TMP` paths get no allow, because a variable can be empty or
+  hold another path. Kilo patterns cannot match a literal `*` or `?`, so the rules cannot block globs:
+  `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder, and before Bash 5.2 a glob such as `.*` also matches
+  `..`. Git for Windows ships Bash 5.2. The rules match path text and do not follow links.
   Kilo's external-directory check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`,
   `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded directory as project paths. It allows
   Kilo's own temporary folder, `os.tmpdir()` plus `kilo`, and its tool-output directory without a prompt. It also
@@ -185,9 +190,10 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Commands and edits in a sibling worktree such as `../topic` ask through this check.
   `git worktree add ../topic` and `git -C ../topic` do not. Agent Manager worktrees live in `.kilo/worktrees/` inside
   the project, so they do not ask either.
-- Temporary folder: the global `external_directory` rules allow `*/AppData/Local/Temp/*` and `?:/tmp/*`. On Windows,
-  Kilo resolves a Git Bash `/tmp` path on the current drive, such as `C:\tmp`, but Git Bash maps `/tmp` to the
-  temporary folder. So `?:/tmp/*` lets shell commands use `/tmp`, and it also lets file tools reach `C:\tmp`.
+- Temporary folder: the global `external_directory` rule allows `*/AppData/Local/Temp/*`. On Windows, Kilo converts
+  a POSIX shell path that starts with `/` through `cygpath -w`, so a Git Bash `/tmp` path resolves to the temporary
+  folder and needs no rule of its own. File tools resolve `/tmp` to `C:\tmp` on the current drive, which no rule
+  allows.
   After the native `plan` and `explore` limits, Kilo applies only the global denials again, so both agents can read
   the temporary folder. `tests/temp-folder.native.ts` runs without `--auto`. It checks that every agent reads the
   temporary folder, that every writing agent writes anywhere in it, also through a short-name path, and that writes

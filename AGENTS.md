@@ -171,9 +171,8 @@ When a step needs one, give the user the exact command and its effect, and wait.
 configuration blocks.
 
 - Commands that delete files or directories, other than files the task created inside the worktree or the temporary
-  folder that Scripts and pipelines names. This includes
-  `rm -r`, `git clean`, `find -delete`, `xargs rm`, `rimraf`, and PowerShell `Remove-Item`. `rm` without options
-  can delete files without a prompt.
+  folder that Scripts and pipelines names. This includes `rm -r`, `git clean`, `find -delete`, `xargs rm`, `rimraf`,
+  and PowerShell `Remove-Item`. `rm` without options can delete files without a prompt.
   Apply this rule before each `rm` command.
 - Commands that discard uncommitted work, such as `git reset --hard`, `git checkout` or `git restore` on worktree
   paths, `git stash drop`, `git stash clear`, and forced branch switches. Use `git switch` to change branches,
@@ -252,11 +251,14 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
   `~/AppData/Local/Temp`, or in Kilo's folder inside it, which the `bash` tool description names. Every agent can
   read files there without approval. Every agent except `plan` and `explore` can create and change files there
   without approval. Shell commands such as `cd`, `mkdir`, and `cat` can use the folder without approval.
-  In file-tool paths, write the folder as `~/AppData/Local/Temp`. Git Bash maps `/tmp` to the same folder, but the
-  file tools resolve `/tmp` to `C:\tmp`.
-- Remove the temporary files that the task created, unless they are a requested deliverable. Give each `rm` command
-  one path, such as `rm -rf ~/AppData/Local/Temp/kilo/<name>`. The configuration asks before or denies a delete
-  that names more than one path, or a path with a variable, quote, brace, `..`, or redirection.
+  In shell commands, `~/AppData/Local/Temp` and `/tmp` both name the folder. File tools do not expand `~` and
+  resolve `/tmp` to `C:\tmp`, so give them the absolute path with forward slashes, such as
+  `C:/Users/<name>/AppData/Local/Temp/kilo/<file>`.
+- Remove the temporary files that the task created, unless they are a requested deliverable. Write each delete as
+  one command for one path, in the form `rm -rf ~/AppData/Local/Temp/<path>` or `rm -rf /tmp/<path>`. Only that
+  form of `rm` with options runs without approval. The configuration asks before or denies a delete with an
+  absolute path, more than one path, or a path with a variable, quote, brace, bracket, `..`, or redirection. If the
+  configuration denies a delete, Task Scope and Authorization applies.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

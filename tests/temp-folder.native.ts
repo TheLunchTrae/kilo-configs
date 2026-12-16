@@ -216,7 +216,7 @@ test('Kilo agents use the whole temporary folder without approval', async (t) =>
         assert.ok(await written(path), outcome.output);
       });
     } else {
-      await t.test(`${agent} still needs approval outside the temporary folder`, async () => {
+      await t.test(`${agent} cannot write outside the temporary folder without approval`, async () => {
         assert.equal(await written(path), false, `${agent} wrote outside the project without approval`);
         // A rejected call ends the run in a primary session. In a subagent session, the call returns the rejection.
         const rejection = /permission requested: external_directory \(.*\); auto-rejecting|prevents you from using/;

@@ -34,8 +34,7 @@
       "secrets/*": "deny"
     },
     "external_directory": {
-      "*/AppData/Local/Temp/*": "allow",
-      "?:/tmp/*": "allow"
+      "*/AppData/Local/Temp/*": "allow"
     },
     "bash": {
       "*": "allow",
@@ -260,8 +259,8 @@
       "python3 -m twine upload *": "deny",
       "rm -fr*": "deny",
       "rm -rf*": "deny",
-      "rm -? */AppData/Local/Temp/?*": "allow",
-      "rm -rf */AppData/Local/Temp/?*": "allow",
+      "rm -? ~/AppData/Local/Temp/?*": "allow",
+      "rm -rf ~/AppData/Local/Temp/?*": "allow",
       "rm -? /tmp/?*": "allow",
       "rm -rf /tmp/?*": "allow",
       "rm -? * ?*": "ask",
@@ -278,6 +277,10 @@
       "rm -rf *\"*": "deny",
       "rm -? *{*": "ask",
       "rm -rf *{*": "deny",
+      "rm -? *[*": "ask",
+      "rm -rf *[*": "deny",
+      "rm -? *<*": "ask",
+      "rm -rf *<*": "deny",
       "rm -? *>*": "ask",
       "rm -rf *>*": "deny",
       "rm -? *..*": "ask",
