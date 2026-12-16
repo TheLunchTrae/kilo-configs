@@ -255,7 +255,16 @@ test('Kilo shell policy asks before temporary-folder deletes that can reach othe
   const run = await bashFixture(t, { ...config.permission, bash, external_directory: 'allow' });
   const cases: [string, boolean][] = [
     ['rm -f ~/AppData/Local/Temp/kilo/notes.txt', true],
+    ['rm -R ~/AppData/Local/Temp/kilo/build', true],
+    ['rm -d /tmp/kilo-build', true],
     ['rm -r /tmp/kilo-build', true],
+    // Bash passes a lone `-` to `rm` as a file name, and `-*` and `-?` are globs.
+    ['rm -  ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -\t ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -> ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -< ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -* ~/AppData/Local/Temp/kilo/build', false],
+    ['rm -? /tmp/kilo-build', false],
     ...temporaryBypasses.map((paths): [string, boolean] => [`rm -f ${paths}`, false]),
   ];
   const results = await run(cases.map(([command]) => command));

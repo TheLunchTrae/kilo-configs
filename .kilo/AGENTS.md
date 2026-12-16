@@ -61,8 +61,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   it too. The pattern also matches a project path that contains `/AppData/Local/Temp/`, such as a folder named `~`
   that a file tool creates from a `~/AppData/Local/Temp` path. Root `AGENTS.md` gives file tools absolute paths.
   An agent without one asks before each edit. Native `plan` keeps its own plan-file guard, which Kilo applies after
-  the global rules, so `plan` cannot write in the temporary folder. Kilo turns off the file tools of `explore`.
+  the global rules, so `plan` cannot write in the temporary folder.
   Kilo applies global rules after the native `explore` deny-all, so `explore` needs its explicit `edit: { "*": deny }`.
+  With that denial, Kilo turns off the file tools of `explore`, so a temporary-folder allow would have no effect.
   The experimental Scout flag adds `scout` and reference agents built the same way. If it is enabled, deny their edits.
 - `web_search: true` supplies the native `websearch` tool for direct providers. Without it, Kilo supplies the tool
   only for its gateway providers or when a search provider flag is set. The tool sends queries to a hosted search
@@ -172,17 +173,22 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   (`powershell` and `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also
   through `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
-  In the temporary folder, `rm -rf` and `rm` with one single-letter option, such as `-r` or `-f`, run without
-  approval for one path that starts with `~/AppData/Local/Temp/` or `/tmp/`. The allows are anchored after the
-  option, so an earlier path such as `build<<<~/AppData/Local/Temp/x` does not match them. The rules after those
-  allows restore the usual ask or deny when the command also contains a space or tab, `$`, a backtick, a quote, `{`,
-  `[`, `<`, `>`, `..`, `/./`, or `//`. These characters can add a second path, expand to another path, or redirect
-  input or output. Kilo changes backslashes to `/` in patterns and commands before it matches them, so `/./` and `//`
-  also catch escaped dots such as `.\./`, and `'` catches `$'...'`. `rm -fr` stays denied. Absolute paths, such as
-  `C:/Users/...` or `/c/Users/...`, and `$TEMP` and `$TMP` paths get no allow, because a variable can be empty or
+  In the temporary folder, `rm -rf`, `rm -r`, `rm -R`, `rm -f`, and `rm -d` run without approval for one path that
+  starts with `~/AppData/Local/Temp/` or `/tmp/`. The allows name each option, because a pattern character for the
+  option would also match a lone `-`, which Bash passes to `rm` as a file name, or a glob such as `-*`. The allows are
+  anchored after the option, so an earlier path such as `build<<<~/AppData/Local/Temp/x` does not match them. The rules
+  after those allows restore the usual ask or deny when the command also contains a space or tab, `$`, a backtick, a
+  quote, `{`, `[`, `<`, `>`, `..`, `/./`, or `//`. These characters can add a second path, expand to another path, or
+  redirect input or output. Kilo changes backslashes to `/` in patterns and commands before it matches them, so `/./`
+  and `//` also catch escaped dots such as `.\./`, and `'` catches `$'...'`. `rm -fr` stays denied. Absolute paths, such
+  as `C:/Users/...` or `/c/Users/...`, and `$TEMP` and `$TMP` paths get no allow, because a variable can be empty or
   hold another path. Kilo patterns cannot match a literal `*` or `?`, so the rules cannot block globs:
   `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder, and before Bash 5.2 a glob such as `.*` also matches
   `..`. Git for Windows ships Bash 5.2. The rules match path text and do not follow links.
+  The `~` allows assume that Git Bash's `HOME` is the user profile folder, which Kilo's external-directory check
+  uses for `~`. If `HOME` names another folder, such as after `HOME=...;` earlier in the same command, a
+  `~/AppData/Local/Temp/<name>` delete reaches that folder's `AppData/Local/Temp/<name>` without approval. Git Bash
+  maps `/tmp` through its mount table instead, so root `AGENTS.md` writes shell paths with `/tmp`.
   Kilo's external-directory check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`,
   `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded directory as project paths. It allows
   Kilo's own temporary folder, `os.tmpdir()` plus `kilo`, and its tool-output directory without a prompt. It also
@@ -190,10 +196,11 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Commands and edits in a sibling worktree such as `../topic` ask through this check.
   `git worktree add ../topic` and `git -C ../topic` do not. Agent Manager worktrees live in `.kilo/worktrees/` inside
   the project, so they do not ask either.
-- Temporary folder: the global `external_directory` rule allows `*/AppData/Local/Temp/*`. On Windows, Kilo converts
-  a POSIX shell path that starts with `/` through `cygpath -w`, so a Git Bash `/tmp` path resolves to the temporary
-  folder and needs no rule of its own. File tools resolve `/tmp` to `C:\tmp` on the current drive, which no rule
-  allows.
+- Temporary folder: the global `external_directory` rule allows `*/AppData/Local/Temp/*`. Its leading `*` also
+  matches the temporary folder of another user profile, which Windows file permissions normally protect. On Windows,
+  Kilo converts a POSIX shell path that starts with `/` through `cygpath -w`, so a Git Bash `/tmp` path resolves to
+  the temporary folder and needs no rule of its own. File tools resolve `/tmp` to `C:\tmp` on the current drive,
+  which no rule allows.
   After the native `plan` and `explore` limits, Kilo applies only the global denials again, so both agents can read
   the temporary folder. `tests/temp-folder.native.ts` runs without `--auto`. It checks that every agent reads the
   temporary folder, that every writing agent writes anywhere in it, also through a short-name path, and that writes

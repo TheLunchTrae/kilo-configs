@@ -250,13 +250,14 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - When a task needs a temporary file, such as a script file, create it in the temporary folder,
   `~/AppData/Local/Temp`, or in Kilo's folder inside it, which the `bash` tool description names. Every agent can
   read files there without approval. Every agent except `plan` and `explore` can create and change files there
-  without approval. Shell commands such as `cd`, `mkdir`, and `cat` can use the folder without approval.
-  In shell commands, `~/AppData/Local/Temp` and `/tmp` both name the folder. File tools do not expand `~` and
-  resolve `/tmp` to `C:\tmp`, so give them the absolute path with forward slashes, such as
+  without approval. Shell commands such as `cd` and `cat` can use the folder without approval, and so can `mkdir`
+  for every agent except `plan` and `explore`.
+  In shell commands, write the folder as `/tmp`, which Git Bash maps to it. File tools do not expand `~` and resolve
+  `/tmp` to `C:\tmp`, so give them the absolute path with forward slashes, such as
   `C:/Users/<name>/AppData/Local/Temp/kilo/<file>`.
 - Remove the temporary files that the task created, unless they are a requested deliverable. Write each delete as
-  one command for one path, in the form `rm -rf ~/AppData/Local/Temp/<path>` or `rm -rf /tmp/<path>`. Only that
-  form of `rm` with options runs without approval. The configuration asks before or denies a delete with an
+  one command for one path, in the form `rm -rf /tmp/<path>`. Only that form of `rm` with options, or the same with
+  `~/AppData/Local/Temp/<path>`, runs without approval. The configuration asks before or denies a delete with an
   absolute path, more than one path, or a path with a variable, quote, brace, bracket, `..`, or redirection. If the
   configuration denies a delete, Task Scope and Authorization applies.
 - If no permitted mechanism can complete an operation, report the limitation.
