@@ -113,18 +113,18 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   and `os.environ` in inline scripts.
   The native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default
   does not reach them.
-- Remote, account, and global configuration changes ask: `git push` and `git lfs push`, Git global options before
-  `push` such as `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply`
-  and `destroy`, npm registry, account, configuration, and token commands, `cargo login`, `logout`, and `owner`,
-  `composer config`, and `git config` with `--global` or `--system`. The push rule for global options also asks
-  for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like `git push`.
-  The allowed `gh` commands are `--version`; `auth status`; `issue list`, `status`, and `view`; `label list`;
-  `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and `view`;
-  `repo clone` and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`; and
-  `api`. They ask again for `auth status` with `-t` or `--show-token`, `pr checkout` with `-f` or `--force`, and
-  `release download --clobber`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f`
-  rule also matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET`
-  read and a GraphQL query with `-f` also ask.
+- Remote, account, and global configuration changes ask: `git push` and `git lfs push`, Git global options before `push`
+  such as `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply` and
+  `destroy`, npm registry, account, configuration, and token commands, `cargo login`, `logout`, and `owner`,
+  `composer config`, and `git config` with `--global` or `--system`, also for reads. The push rule for global options
+  also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like
+  `git push`. The allowed `gh` commands are `--version` and `version`; `auth status`; `issue list`, `status`, and
+  `view`; `label list`; `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and
+  `view`; `repo clone` and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`;
+  and `api`. They ask again for `auth status` with `-t` or `--show-token`, `pr checkout` with `-f` or `--force`, and
+  `release download --clobber`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also
+  matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a
+  GraphQL query with `-f` also ask.
 - Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch creation and switches,
   and worktrees. These Git rules ask because they discard uncommitted work, remove references, or stage ignored
   files: `git checkout` with `--`, with an argument that contains `.` or ends in `/`, or with `-f` or `--force` and
@@ -153,17 +153,17 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   including the `gh secret remove` and `gh variable remove` aliases.
   `git fetch -P` is not denied, because on Windows that rule would also deny `-p`.
   Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
-  `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`,
-  `dotnet nuget push`, `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`,
-  `uv publish`, `poetry publish`, `hatch publish`, `gem push`, `deno publish`, and `vsce publish`.
+  `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`, `dotnet nuget push`,
+  `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`, `uv publish`, `poetry publish`,
+  `hatch publish`, `gem push`, `deno publish`, and `vsce publish`, also through `npx`, `pnpm`, and `bunx`.
   Not matched: options before the subcommand, such as `npm --registry <url> publish`.
 - Shell edits and web requests, such as in-place `sed` and `awk`, `tee`, `touch`, `curl`, and `wget`, run without
   approval like other local commands. They skip the `edit` rules and the comment guard. Root `AGENTS.md` Tool
   Selection prefers the native edit and web tools. Keep native tools available.
-- File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space,
-  in any position, and for `$` or backtick expansions. `rm -rf` and `rm -fr` are denied. `find` asks for its
-  delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and
-  `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also through `npx`.
+- File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
+  any position, and for `$` or backtick expansions. `rm -rf` and `rm -fr` are denied. `find` asks for its delete and
+  execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and `pwsh`) and `cmd`
+  ask, because they can delete recursively without `rm`. `rimraf` asks, also through `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
   Kilo's external-directory check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`,
   `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded directory as project paths. It allows
@@ -177,7 +177,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - Data loss outside Git asks: Docker prune commands, `docker volume rm` and `remove`, `docker compose down` and
   `docker-compose down` with `-v` or `--volumes`, `dotnet ef database drop`, Doctrine `:drop` commands,
   `prisma migrate reset`, `--force-reset`, `--accept-data-loss`, and `dropdb`. The Doctrine, Prisma, and option
-  rules match anywhere in a command, such as `php bin/console doctrine:database:drop`.
+  rules match anywhere in a command, such as `php bin/console doctrine:database:drop`, and so also ask for quoted
+  text such as commit messages and search patterns. Not matched: Laravel `artisan migrate:fresh`, `migrate:reset`,
+  and `db:wipe`, and `docker rm -v` and `docker compose rm -v`.
 - These rules target ordinary commands, not obfuscation or wrappers. Not matched: options before a Git subcommand
   other than `push`, `reset --hard`, and `clean`; wrappers such as `command`, `env`, `bash -c`, and `sh -c`; and
   quoted, escaped, and brace-expanded options. Interpreters such as `node`, `python`, and `npx` run any code.

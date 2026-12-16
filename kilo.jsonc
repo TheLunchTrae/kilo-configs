@@ -54,6 +54,7 @@
       "find *-ok*": "ask",
       "gh *": "ask",
       "gh --version": "allow",
+      "gh version": "allow",
       "gh api *": "allow",
       "gh auth status *": "allow",
       "gh issue list *": "allow",
@@ -173,7 +174,9 @@
       "npm token *": "ask",
       "npm undeprecate *": "ask",
       "npm unstar *": "ask",
-      "npx *rimraf *": "ask",
+      "bunx *rimraf*": "ask",
+      "npx *rimraf*": "ask",
+      "pnpm dlx *rimraf*": "ask",
       "powershell*": "ask",
       "pwsh*": "ask",
       "rimraf *": "ask",
@@ -257,7 +260,10 @@
       "uv publish *": "deny",
       "yarn npm publish *": "deny",
       "yarn publish *": "deny",
-      "*vsce publish*": "deny"
+      "bunx *vsce publish *": "deny",
+      "npx *vsce publish *": "deny",
+      "pnpm *vsce publish *": "deny",
+      "vsce publish *": "deny"
     },
     "edit": {
       "*": "ask",
