@@ -15,8 +15,11 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
   t.after(() => rm(root, { recursive: true, force: true }));
   const installation = join(root, 'config', 'kilo');
   const project = join(root, 'project');
+  // Edit rules allow `*/AppData/Local/Temp/kilo/*`, so the OS temporary folder sits where it does on Windows.
+  const temp = join(root, 'AppData', 'Local', 'Temp');
   await mkdir(installation, { recursive: true });
   await mkdir(project);
+  await mkdir(temp, { recursive: true });
   await cp(join(repository, 'agents'), join(installation, 'agents'), { recursive: true });
   const config = parse(await readFile(join(repository, 'kilo.jsonc'), 'utf8')) as {
     permission: Record<string, unknown>;
@@ -43,6 +46,9 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
     ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot } : {}),
     HOME: root,
     USERPROFILE: root,
+    TMPDIR: temp,
+    TMP: temp,
+    TEMP: temp,
     XDG_CONFIG_HOME: join(root, 'config'),
     XDG_DATA_HOME: join(root, 'data'),
     XDG_STATE_HOME: join(root, 'state'),
@@ -61,7 +67,7 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
   const init = spawnSync('git', ['init', '--quiet'], { cwd: project, env, encoding: 'utf8', timeout: 30_000 });
   assert.ifError(init.error);
   assert.equal(init.status, 0, init.stderr);
-  const write = (agent: string, file: string) =>
+  const write = (agent: string, path: string) =>
     spawnSync(
       binary,
       [
@@ -71,13 +77,13 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
         '--tool',
         'write',
         '--params',
-        JSON.stringify({ filePath: join(project, file), content: 'synthetic-native-fixture\n' }),
+        JSON.stringify({ filePath: path, content: 'synthetic-native-fixture\n' }),
       ],
       { cwd: project, env, encoding: 'utf8', timeout: 60_000 },
     );
-  const written = async (file: string) => {
+  const written = async (path: string) => {
     try {
-      return (await readFile(join(project, file), 'utf8')) === 'synthetic-native-fixture\n';
+      return (await readFile(path, 'utf8')) === 'synthetic-native-fixture\n';
     } catch (error) {
       if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
         return false;
@@ -89,26 +95,36 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
   // A missing agent or tool also exits with an error, so each denial must name the permission boundary.
   const denied = /permission|ruleset|disabled for agent/i;
   await t.test('plan mode saves a plan file', async () => {
-    const result = write('plan', join('.kilo', 'plans', 'fixture.md'));
+    const result = write('plan', join(project, '.kilo', 'plans', 'fixture.md'));
     assert.ifError(result.error);
     assert.equal(result.status, 0, result.stderr);
-    assert.ok(await written(join('.kilo', 'plans', 'fixture.md')));
+    assert.ok(await written(join(project, '.kilo', 'plans', 'fixture.md')));
   });
   for (const agent of ['plan', 'explore', 'planner', 'code-reviewer', 'security-reviewer']) {
     await t.test(`${agent} cannot edit source`, async () => {
-      const result = write(agent, `${agent}-source.txt`);
+      const result = write(agent, join(project, `${agent}-source.txt`));
       assert.ifError(result.error);
       assert.notEqual(result.status, 0, `${agent} edited a source file`);
       assert.match(result.stderr, denied);
-      assert.equal(await written(`${agent}-source.txt`), false);
+      assert.equal(await written(join(project, `${agent}-source.txt`)), false);
+    });
+  }
+  // debug agent approves rules that ask, so these cases separate allow from deny. temp-folder.native.ts checks asks.
+  for (const agent of ['explore', 'planner', 'code-reviewer', 'security-reviewer']) {
+    await t.test(`${agent} writes in the temporary folder`, async () => {
+      const path = join(temp, 'kilo', agent, 'script.js');
+      const result = write(agent, path);
+      assert.ifError(result.error);
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(await written(path));
     });
   }
   for (const agent of ['code', 'general']) {
     await t.test(`${agent} edits source`, async () => {
-      const result = write(agent, `${agent}-source.txt`);
+      const result = write(agent, join(project, `${agent}-source.txt`));
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr);
-      assert.ok(await written(`${agent}-source.txt`));
+      assert.ok(await written(join(project, `${agent}-source.txt`)));
     });
   }
 });
