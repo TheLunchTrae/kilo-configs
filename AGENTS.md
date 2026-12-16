@@ -161,9 +161,9 @@ requirements.
 
 ## Shell Safety
 
-Shell commands use Kilo's default `ask`, built-in helper allows, and explicit allows for common inspection and
-development commands.
-The configuration denies in-place shell edits and web requests and retains destructive-command denies.
+Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, branch
+deletion, `rm` with options, commands that discard uncommitted work, and other deletes an agent might need.
+It denies rarely needed destructive commands, package publishing, in-place shell edits, and web requests.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
@@ -173,7 +173,8 @@ configuration blocks.
   `rm -r`, `git clean`, `find -delete`, and `xargs rm`. `rm` without options can delete files without a prompt.
   Apply this rule before each `rm` command.
 - Commands that discard uncommitted work, such as `git reset --hard`, `git checkout` or `git restore` on worktree
-  paths, `git stash drop`, `git stash clear`, and forced branch switches.
+  paths, `git stash drop`, `git stash clear`, and forced branch switches. Use `git switch` to change branches,
+  because a `git checkout` argument can also name a path.
 - Commands that rewrite or remove pushed history, such as force pushes, pushes that delete branches or tags,
   `git filter-branch`, `git filter-repo`, reflog expiry, and object pruning. Rebase or amend only unpushed commits.
 - Commands that merge, close, or delete pull requests, issues, releases, repositories, or other GitHub resources.
@@ -181,7 +182,7 @@ configuration blocks.
 - Commands that drop or reset databases, prune container volumes, or delete cluster or cloud resources.
 - Commands that run downloaded content, such as piping `curl` or `wget` output into a shell or interpreter.
 - Commands that write outside the worktree, including dotfiles, global configuration, global package installs, and
-  other repositories.
+  other repositories. A linked worktree that the task adds with `git worktree add` is part of the task's worktree.
 - `sudo`, disk and filesystem tools, recursive permission or ownership changes, shutdowns, restarts, and commands
   that stop processes the task did not start.
 - Commands that read, print, or copy secret values, credentials, or `.env` contents. Shell reads skip the `read`

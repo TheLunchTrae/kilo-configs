@@ -55,6 +55,8 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['git log --oneline | sort | uniq -c', true],
     ['git commit -m "Clean up imports and restore parser behavior"', true],
     ['git checkout -b topic', true],
+    ['git switch main', true],
+    ['git worktree add -b topic ../topic', true],
     ['git restore --staged README.md', true],
     ['rm -r dist', true],
     ['git log --oneline | grep fix', true],
@@ -90,6 +92,8 @@ test('Kilo shell policy permits everyday commands and rejects destructive comman
     ['gh secret remove EXAMPLE_TOKEN', false],
     ['npm publish', false],
     ['pnpm publish', false],
+    ['yarn npm publish', false],
+    ['dotnet nuget push fixture.nupkg', false],
     ['npm unpublish fixture@1.0.0', false],
     ['kubectl delete pod fixture', false],
   ];
