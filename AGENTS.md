@@ -245,7 +245,9 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - For actions that Shell Safety lists, get that specific approval first.
 - File changes from a shell command or a script skip the `edit` permission and the comment guard.
   Inspect the resulting diff.
-- Remove temporary script files that the task created, unless they are a requested deliverable.
+- When a task needs a temporary file, such as a script file, create it in Kilo's temporary folder, which the `bash`
+  tool description names. Agents that can edit files may create and change files there without approval.
+  Remove the temporary files that the task created, unless they are a requested deliverable.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

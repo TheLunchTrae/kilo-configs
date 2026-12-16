@@ -141,7 +141,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   or backtick expansions. Kilo's shell permission patterns render `$'...'` as `_'...'`, so those exceptions miss it.
   Options can request recursive deletion. Kilo's external-directory check skips expanded paths, ANSI-C strings, and
   leading globs. It treats `~+`, `~-`, `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded
-  directory as project paths. It allows Kilo's temporary and tool-output directories without a prompt. It also allows
+  directory as project paths. It allows Kilo's temporary and tool-output directories without a prompt. Root
+  `AGENTS.md` sends temporary files to the temporary folder, `os.tmpdir()` plus `kilo`, and
+  `tests/temp-folder.native.ts` checks that `code` and `general` write there without approval. It also allows
   discovered skill directories outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`.
   These rules target ordinary commands, not obfuscation. Quoted, escaped, and brace-expanded options run without a
   prompt. More `rm` rules would not close that route, because `npx *` and `bunx *` already run arbitrary code.
