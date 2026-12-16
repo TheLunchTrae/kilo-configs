@@ -256,10 +256,10 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
   `/tmp` to `C:\tmp`, so give them the absolute path with forward slashes, such as
   `C:/Users/<name>/AppData/Local/Temp/kilo/<file>`.
 - Remove the temporary files that the task created, unless they are a requested deliverable. Write each delete as
-  one command for one path, in the form `rm -rf /tmp/<path>`. Only that form of `rm` with options, or the same with
-  `~/AppData/Local/Temp/<path>`, runs without approval. The configuration asks before or denies a delete with an
-  absolute path, more than one path, or a path with a variable, quote, brace, bracket, `..`, or redirection. If the
-  configuration denies a delete, Task Scope and Authorization applies.
+  one command for one path, in the form `rm -rf /tmp/<path>`. `rm -rf`, `rm -r`, `rm -f`, and `rm -d` run without
+  approval only for one path in that form or as `~/AppData/Local/Temp/<path>`. The configuration asks before or
+  denies a delete with an absolute path, more than one path, or a path with a variable, quote, brace, bracket, `..`,
+  or redirection. If the configuration denies a delete, Task Scope and Authorization applies.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

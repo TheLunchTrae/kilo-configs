@@ -256,8 +256,11 @@ test('Kilo shell policy asks before temporary-folder deletes that can reach othe
   const cases: [string, boolean][] = [
     ['rm -f ~/AppData/Local/Temp/kilo/notes.txt', true],
     ['rm -R ~/AppData/Local/Temp/kilo/build', true],
-    ['rm -d /tmp/kilo-build', true],
+    ['rm -d ~/AppData/Local/Temp/kilo/build', true],
     ['rm -r /tmp/kilo-build', true],
+    ['rm -R /tmp/kilo-build', true],
+    ['rm -f /tmp/kilo-build', true],
+    ['rm -d /tmp/kilo-build', true],
     // Bash passes a lone `-` to `rm` as a file name, and `-*` and `-?` are globs.
     ['rm -  ~/AppData/Local/Temp/kilo/build', false],
     ['rm -\t ~/AppData/Local/Temp/kilo/build', false],
