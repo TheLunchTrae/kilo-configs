@@ -155,11 +155,13 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
   `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`, `dotnet nuget push`,
   `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`, `uv publish`, `poetry publish`,
-  `hatch publish`, `gem push`, `deno publish`, and `vsce publish`, also through `npx`, `pnpm`, and `bunx`.
+  `hatch publish`, `gem push`, `deno publish`, and `vsce publish`, also through `npx`, `pnpm`, `yarn`, and `bunx`.
   Not matched: options before the subcommand, such as `npm --registry <url> publish`.
 - Shell edits and web requests, such as in-place `sed` and `awk`, `tee`, `touch`, `curl`, and `wget`, run without
-  approval like other local commands. They skip the `edit` rules and the comment guard. Root `AGENTS.md` Tool
-  Selection prefers the native edit and web tools. Keep native tools available.
+  approval. They skip the `edit` rules and the comment guard. `tee`, `sed -i`, and redirections also skip the
+  external-directory check, so writes to dotfiles and other repositories rely on root `AGENTS.md` Shell Safety.
+  Not matched: `curl` and `wget` requests that change remote services, such as `curl -X DELETE`, and downloads piped
+  into a shell. Root `AGENTS.md` Tool Selection prefers the native edit and web tools. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
   any position, and for `$` or backtick expansions. `rm -rf` and `rm -fr` are denied. `find` asks for its delete and
   execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell (`powershell` and `pwsh`) and `cmd`

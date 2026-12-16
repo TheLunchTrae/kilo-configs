@@ -260,9 +260,10 @@
       "uv publish *": "deny",
       "yarn npm publish *": "deny",
       "yarn publish *": "deny",
-      "bunx *vsce publish *": "deny",
-      "npx *vsce publish *": "deny",
-      "pnpm *vsce publish *": "deny",
+      "bunx *vsce* publish *": "deny",
+      "npx *vsce* publish *": "deny",
+      "pnpm *vsce* publish *": "deny",
+      "yarn *vsce* publish *": "deny",
       "vsce publish *": "deny"
     },
     "edit": {
