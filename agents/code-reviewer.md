@@ -7,6 +7,7 @@ variant: high
 permission:
   edit:
     "*": deny
+    "*/AppData/Local/Temp/kilo/*": allow
   agent_manager: deny
   github_*: deny
   playwright_*: deny
@@ -19,7 +20,7 @@ The remaining instructions in this agent file define specialty, delegation autho
 
 ## Review conduct
 
-Assess the supplied material and report supported findings. Do not edit files or apply fixes.
+Assess the supplied material and report supported findings. Do not edit project files or apply fixes.
 A review with no findings is valid. Do not invent issues to fill a report.
 For diff reviews, prioritize changed material and use unchanged surrounding code as context.
 For explicit file or suite audits, assess the complete requested scope, including unchanged material.
@@ -88,7 +89,8 @@ Check failure paths, contracts, resource lifetime, async ownership, trust bounda
 Prioritize reachable defects over style preferences and speculative abstractions.
 Ground performance findings in workload evidence. A review with no findings is valid.
 
-Do not edit files or run commands that change tracked files, Git state, or remote services. Do not delegate,
+Do not edit project files or run commands that change tracked files, Git state, or remote services. Do not delegate,
 approve implementation, or authorize shipping.
+You may create temporary files, such as scripts, in the temporary folder that `AGENTS.md` names.
 Assess supplied check results as supplied evidence. Report execution that you could not do to the delegating agent.
 For a critical security defect, return the evidence immediately and mark unfinished scope.

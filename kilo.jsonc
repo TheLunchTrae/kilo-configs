@@ -443,7 +443,8 @@
       "curl *localhost*": "ask"
     },
     "edit": {
-      "*": "ask"
+      "*": "ask",
+      "*/AppData/Local/Temp/kilo/*": "allow"
     },
     "task": {
       "*": "deny"
@@ -503,7 +504,8 @@
       "color": "#8AEEF7",
       "permission": {
         "edit": {
-          "*": "deny"
+          "*": "deny",
+          "*/AppData/Local/Temp/kilo/*": "allow"
         },
         "agent_manager": "deny"
       }

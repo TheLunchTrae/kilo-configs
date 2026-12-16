@@ -54,6 +54,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   guard, which blocks plan files. Task children of a native agent also inherit denials, so `general` would lose its
   edit tools when `code` starts it. Kilo does not inherit `ask` rules into Task children.
 - Give every agent an explicit `edit` rule: `allow` for writers and `deny` for read-only agents.
+  Global `edit` and every agent that denies edits also allow `*/AppData/Local/Temp/kilo/*`, Kilo's temporary folder
+  on Windows, so every agent can write there. Kilo matches `edit` patterns against the path relative to the worktree,
+  so absolute, `~`, and `$HOME` patterns miss it.
   An agent without one asks before each edit. Native `plan` keeps its own plan-file guard.
   Kilo applies global rules after the native `explore` deny-all, so `explore` needs its explicit `edit: { "*": deny }`.
   The experimental Scout flag adds `scout` and reference agents built the same way. If it is enabled, deny their edits.
@@ -143,8 +146,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   leading globs. It treats `~+`, `~-`, `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded
   directory as project paths. It allows Kilo's temporary and tool-output directories without a prompt. Root
   `AGENTS.md` sends temporary files to the temporary folder, `os.tmpdir()` plus `kilo`, and
-  `tests/temp-folder.native.ts` checks that `code` and `general` write there without approval. It also allows
-  discovered skill directories outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`.
+  `tests/temp-folder.native.ts` checks that `code` and `general` write there without approval.
+  `tests/native-modes.native.ts` checks that read-only agents write there but not in the project. It also
+  allows discovered skill directories outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`.
   These rules target ordinary commands, not obfuscation. Quoted, escaped, and brace-expanded options run without a
   prompt. More `rm` rules would not close that route, because `npx *` and `bunx *` already run arbitrary code.
   Root `AGENTS.md` Shell Safety lists commands agents must not run without specific approval.
@@ -158,8 +162,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   state, or remote services. Reviewers and the planner can run existing tests and checks.
   Root `AGENTS.md` prefers the native `read`, `grep`, and `glob` tools for file reads, listings, and searches.
   Native read-only modes retain their stricter shell ceilings.
-- The native `code` agent is the primary integrator. Planner/reviewers are read-only leaves. Built-in general is an
-  editing worker; explore retains native restrictions. Native `plan` delegates only to `explore`.
+- The native `code` agent is the primary integrator. Planner/reviewers are read-only leaves that write only
+  temporary files. Built-in general is an editing worker; explore retains native restrictions. Native `plan`
+  delegates only to `explore`.
   Keep delegation exact and deny by default. No routes from reviewers to writers.
   Keep `subagent_depth` at one so a primary agent can start workers but workers cannot create another Task layer.
   `agent_manager` is a separate top-level session route, not a Task child. It asks globally and is denied for workers.

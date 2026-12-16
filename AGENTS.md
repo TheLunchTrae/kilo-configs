@@ -238,7 +238,8 @@ aggregating or transforming data across many files, processing structured data, 
 many locations, and reproducing a behavior. Many slow manual calls are a reason to script the operation.
 
 - Role, scope, permission, approval, secret-access, and shell safety rules apply to everything a script does.
-  A read-only role does not change files through a script. A script does not read a path that the `read` tool denies.
+  A read-only role does not change project files, directly or through a script; it writes only temporary files, in
+  the temporary folder below. A script does not read a path that the `read` tool denies.
 - Commands outside the configured allows ask the user for approval. Some runners, such as `node`, `python`, `bun`,
   `npx`, and `go run`, are allowed and do not ask. Before running a script, state what it does. These rules apply
   whether or not a prompt appears. If the user denies the script, do not get the same result another way.
@@ -246,7 +247,7 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - File changes from a shell command or a script skip the `edit` permission and the comment guard.
   Inspect the resulting diff.
 - When a task needs a temporary file, such as a script file, create it in Kilo's temporary folder, which the `bash`
-  tool description names. Agents that can edit files may create and change files there without approval.
+  tool description names. Every agent may create and change files there without approval.
   Remove the temporary files that the task created, unless they are a requested deliverable.
 - If no permitted mechanism can complete an operation, report the limitation.
 
