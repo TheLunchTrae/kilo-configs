@@ -117,9 +117,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   deletion, `git remote remove`, forced worktree removal, mirror and prune pushes, `git prune`, `git gc --prune`,
   `git fetch --prune-tags` and its `--prune-` abbreviation, and `gh` deletes of codespaces, gists, SSH and GPG keys,
   issues, labels, projects and their items and fields, repository autolinks, releases, release assets, deploy keys,
-  workflow runs, secrets, and variables. `git fetch -P` is not denied, because on Windows that rule would also deny
-  `-p`. Branch deletion, `git stash drop`, plain worktree removal, `gh cache delete`, and pushes that delete a branch
-  or tag ask.
+  workflow runs, secrets, and variables, including the `gh secret remove` and `gh variable remove` aliases.
+  `git fetch -P` is not denied, because on Windows that rule would also deny `-p`. Branch deletion, `git stash drop`,
+  plain worktree removal, `gh cache delete`, and pushes that delete a branch or tag ask.
   Deny shell substitutes for the native edit and web tools: in-place `sed` and `awk`, `tee`, `touch`, `curl`, and
   `wget`. `sed *` and `awk *` are allowed as text filters, and their environment-file reads ask. Their in-place
   denies match `-i`, one letter before `i` such as `-ni`, `--in-place`, and `inplace`. Not matched: longer option
