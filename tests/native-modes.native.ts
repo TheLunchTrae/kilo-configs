@@ -15,7 +15,7 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
   t.after(() => rm(root, { recursive: true, force: true }));
   const installation = join(root, 'config', 'kilo');
   const project = join(root, 'project');
-  // Edit rules allow `*/AppData/Local/Temp/kilo/*`, so the OS temporary folder sits where it does on Windows.
+  // Edit rules allow `*/AppData/Local/Temp/*`, so the OS temporary folder sits where it does on Windows.
   const temp = join(root, 'AppData', 'Local', 'Temp');
   await mkdir(installation, { recursive: true });
   await mkdir(project);
@@ -110,9 +110,10 @@ test('Kilo native agents keep their edit boundaries under the configured policy'
     });
   }
   // debug agent approves rules that ask, so these cases separate allow from deny. temp-folder.native.ts checks asks.
-  for (const agent of ['explore', 'planner', 'code-reviewer', 'security-reviewer']) {
+  // Kilo turns off the explore agent's file tools, so it reads the temporary folder but does not write in it.
+  for (const agent of ['planner', 'code-reviewer', 'security-reviewer']) {
     await t.test(`${agent} writes in the temporary folder`, async () => {
-      const path = join(temp, 'kilo', agent, 'script.js');
+      const path = join(temp, agent, 'script.js');
       const result = write(agent, path);
       assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr);
