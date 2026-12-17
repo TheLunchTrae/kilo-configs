@@ -255,11 +255,10 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
   In shell commands, write the folder as `/tmp`, which Git Bash maps to it. File tools do not expand `~` and resolve
   `/tmp` to `C:\tmp`, so give them the absolute path with forward slashes, such as
   `C:/Users/<name>/AppData/Local/Temp/kilo/<file>`.
-- Remove the temporary files that the task created, unless they are a requested deliverable. Write each delete as
-  one command for one path, in the form `rm -rf /tmp/<path>`. `rm -rf`, `rm -r`, `rm -f`, and `rm -d` run without
-  approval only for one path in that form or as `~/AppData/Local/Temp/<path>`. The configuration asks before or
-  denies other forms, such as a quoted or absolute path, more than one path, a variable, or `..`. If the
-  configuration denies a delete, Task Scope and Authorization applies.
+- Delete a temporary file or folder with one `rm` command per path and nothing after the path, such as
+  `rm -rf /tmp/<path>`. A command with several paths, `..`, or a redirection asks or is denied; if it is denied,
+  delete each path with its own command. Remove the temporary files that the task created, unless they are a
+  requested deliverable.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

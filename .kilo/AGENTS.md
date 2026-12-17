@@ -107,20 +107,19 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - Keep object-valued permissions in object form across global defaults, JSON agent overrides, and agent frontmatter.
   Use `edit: { "*": allow }` in YAML to override `"edit": { "*": "ask" }`; do not use `edit: allow`.
 - The global shell default is `allow`: `"*": "allow"` is the first `bash` rule. The rules after the default ask or deny
-  for commands that agents are likely to run during normal work and that cannot be undone, such as recursive deletes
-  and discarded uncommitted work, or that change remote services or registries, need elevated rights, or can expose
-  secrets. The last match wins. Commands that Git or the user can undo run without approval, such as branch and tag
-  deletion, which the reflog or a fetch restores. Do not add rules for commands that agents run only when the user
+  for commands that agents are likely to run during normal work and that cannot be undone, such as recursive deletes and
+  discarded uncommitted work, or that change remote services or registries, or need elevated rights. The last match
+  wins. After the leading `"*": "allow"`, the `bash` rules match the `opencode-configs` shell rules one for one and in
+  the same order; change both together. Commands that Git or the user can undo run without approval, such as branch and
+  tag deletion, which the reflog or a fetch restores. Do not add rules for commands that agents run only when the user
   asks, such as history rewrites, reflog expiry, or account logins, or for obfuscated forms that agents do not write.
-  Root `AGENTS.md` Shell Safety still tells agents not to run them without approval.
-  Add an allow only to narrow an earlier ask. Do not restate the default. Prefer simple prefixes such as
-  `git push *` over flag variants, and use a command boundary for short names: `rm *` must not match `rmdir`.
-  Kilo's built-in shell rules come before the global rules, so the default also overrides the built-in asks.
-  `*.env*` and `printenv *` restore the built-in asks for environment-file reads and environment output. `*.env*`
-  matches every command that contains `.env`: also `.env.example`, which the built-in rules allow, and `process.env`
-  and `os.environ` in inline scripts.
-  The native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default
-  does not reach them.
+  Root `AGENTS.md` Shell Safety still tells agents not to run them without approval. Add an allow only to narrow an
+  earlier ask. Do not restate the default. Prefer simple prefixes such as `git push *` over flag variants, and use a
+  command boundary for short names: `rm *` must not match `rmdir`. Kilo's built-in shell rules come before the global
+  rules, so the explicit default also overrides the built-in asks, as OpenCode's native default does. The
+  `block-secrets` and `scrub-secrets` plugins cover `.env` reads and secret environment variables in shell commands. The
+  native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default does
+  not reach them.
 - Remote, account, and global configuration changes ask: `git push`, Git global options before `push` such as
   `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, and `terraform apply` and `destroy`.
   The push rule for global options also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push,
@@ -161,17 +160,13 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   recursively without `rm`. Other PowerShell and `cmd` commands run without approval. `rimraf` asks, also through
   `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
-  In the temporary folder, `rm -rf`, `rm -r`, `rm -R`, `rm -f`, and `rm -d` run without approval for one path that
-  starts with `~/AppData/Local/Temp/` or `/tmp/`. The allows name each option, because a pattern character for the
-  option would also match a lone `-`, which Bash passes to `rm` as a file name, or a glob such as `-*`. The allows are
-  anchored after the option, so an earlier path such as `build<<<~/AppData/Local/Temp/x` does not match them. The rules
-  after those allows restore the usual ask or deny when the command also contains a space, `$`, or `..`, which agents
-  write to delete a second path, a variable path, or a parent folder. Obfuscated paths, such as quotes, braces,
-  brackets, or escaped dots inside the path, are not matched. `rm -fr` stays denied. Absolute paths, such
-  as `C:/Users/...` or `/c/Users/...`, and `$TEMP` and `$TMP` paths get no allow, because a variable can be empty or
-  hold another path. Kilo patterns cannot match a literal `*` or `?`, so the rules cannot block globs:
-  `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder, and before Bash 5.2 a glob such as `.*` also matches
-  `..`. Git for Windows ships Bash 5.2. The rules match path text and do not follow links.
+  Temporary-folder deletes: `rm` with options runs without approval when one option word is followed by one path that
+  starts with `~/AppData/Local/Temp/`, `/tmp/`, `$TEMP/`, or `$TMP/`, the variables also after `"`, with at least one
+  character after the slash. These allows come after the `rm` asks and denies. Later rules restore the earlier result
+  for a second word after the options or a `..`: `rm -* * ?*` and `rm -* *..*` ask, and their `rm -rf` and `rm -fr`
+  forms deny. So a second path, a redirection such as `2>/dev/null`, `--`, or a second option word keeps the earlier
+  ask or deny. The rules do not change non-temporary deletes. Kilo patterns cannot match a literal `*` or `?`, so
+  `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder. The rules match path text and do not follow links.
   The `~` allows assume that Git Bash's `HOME` is the user profile folder, which Kilo's external-directory check
   uses for `~`. If `HOME` names another folder, such as after `HOME=...;` earlier in the same command, a
   `~/AppData/Local/Temp/<name>` delete reaches that folder's `AppData/Local/Temp/<name>` without approval. Git Bash
