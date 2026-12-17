@@ -107,9 +107,12 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   and secret Read guards. Agent permissions append to global rules; the last matching rule wins.
 - Keep object-valued permissions in object form across global defaults, JSON agent overrides, and agent frontmatter.
   Use `edit: { "*": allow }` in YAML to override `"edit": { "*": "ask" }`; do not use `edit: allow`.
-- The global shell default is `allow`: `"*": "allow"` is the first `bash` rule. Commands run without approval unless
-  they are hard to reverse, discard uncommitted work, change remote services, registries, or accounts, need elevated
-  rights, or can expose secrets. The rules after the default ask or deny for those commands; the last match wins.
+- The global shell default is `allow`: `"*": "allow"` is the first `bash` rule. The rules after the default ask or deny
+  for commands that agents are likely to run during normal work and that are hard to reverse, discard uncommitted
+  work, change remote services, registries, or accounts, need elevated rights, or can expose secrets. The last match
+  wins. Do not add rules for commands that agents run only when the user asks, such as account logins, registry
+  ownership changes, reflog expiry, or `gh` deletes that the `gh` ask already covers. Root `AGENTS.md` Shell Safety
+  still tells agents not to run them without approval.
   Add an allow only to narrow an earlier ask. Do not restate the default. Prefer simple prefixes such as
   `git push *` over flag variants, and use a command boundary for short names: `rm *` must not match `rmdir`.
   Kilo's built-in shell rules come before the global rules, so the default also overrides the built-in asks.
@@ -118,16 +121,14 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   and `os.environ` in inline scripts.
   The native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default
   does not reach them.
-- Remote, account, and global configuration changes ask: `git push` and `git lfs push`, Git global options before `push`
-  such as `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply` and
-  `destroy`, npm registry, account, configuration, and token commands, `cargo login`, `logout`, and `owner`,
-  `composer config`, and `git config` with `--global` or `--system`, also for reads. The push rule for global options
+- Remote, account, and global configuration changes ask: `git push`, Git global options before `push` such as
+  `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply` and `destroy`,
+  `npm config`, and `git config` with `--global` or `--system`, also for reads. The push rule for global options
   also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like
   `git push`. The allowed `gh` commands are `--version` and `version`; `auth status`; `issue list`, `status`, and
   `view`; `label list`; `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and
   `view`; `repo clone` and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`;
-  and `api`. They ask again for `auth status` with `-t` or `--show-token`, `pr checkout` with `-f` or `--force`, and
-  `release download --clobber`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also
+  and `api`. `gh auth status` asks again with `-t` or `--show-token`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also
   matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a
   GraphQL query with `-f` also ask.
 - Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch creation and switches,
@@ -135,7 +136,7 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   files: `git checkout` with `--`, with an argument that contains `.` or ends in `/`, or with `-f` or `--force` and
   its abbreviations; `git switch` with `-f`, `--force`, `--force-create`, or `--discard-changes` and its
   abbreviations; `git restore`, except `git restore --staged` without `-W` or `--worktree`; `git rm` with `-f`, one
-  letter before `f`, or `--force`; `git stash drop`; `git update-ref`; plain `git worktree remove`; Git global
+  letter before `f`, or `--force`; `git stash drop`; plain `git worktree remove`; Git global
   options before `reset --hard` or `clean`; and `git add` with `-f` or `--force`. The `.` rule matches `.`, `./src`,
   and file names with an extension. Branch names cannot start with `.`, but the rule also asks for names such as
   `release-1.2`. Not matched: `git checkout` paths without `.`, `--`, or a trailing `/`, such as
@@ -145,18 +146,12 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `-C` rule would also ask for `-b` and `-c`. `git checkout -B` and `git switch -C` therefore run without approval
   and can reset an existing branch; its old commit stays in the reflog. On Windows, `-w` in a `git restore --staged`
   path and `-x` in a `gh api` path also ask.
-  `git branch *` asks for options that delete, force, or overwrite a branch: `-d`, `-D`, one letter before either,
-  `--delete`, `-f`, `--forc` and `--force`, `-M`, and `-C`. Not matched: other option groups such as `-qf`, `-mf`,
-  `-qM`, and `-vqD`. Kilo ignores case on Windows, so `-m` and `-c` also ask there. `xargs` asks before it runs
-  `git branch`. `git tag` asks for `-d` after the tag name and for abbreviations of `--delete`.
-  `git reflog write` asks; check new Git releases for other subcommands that write the reflog.
-- Deny `git reset --hard`, also after other arguments, `git clean`, and Git and GitHub deletes that agents rarely
-  need: reflog `delete`, `drop`, and `expire`, `git stash clear`, tag deletion, `git remote remove`, forced worktree
-  removal, mirror and prune pushes, `git prune`, `git gc --prune`, `git fetch --prune-tags` and its `--prune-`
-  abbreviation, and `gh` deletes of codespaces, gists, SSH and GPG keys, issues, labels, projects and their items
-  and fields, repository autolinks, releases, release assets, deploy keys, workflow runs, secrets, and variables,
-  including the `gh secret remove` and `gh variable remove` aliases.
-  `git fetch -P` is not denied, because on Windows that rule would also deny `-p`.
+  `git branch *` asks for options that delete, force, or overwrite a branch: `-d`, `-D`, `--delete` and its
+  abbreviations, `-f`, `--forc` and `--force`, `-M`, and `-C`. The `--d` rule also asks for branch names that contain
+  `--d`. Not matched: option groups such as `-qf`, `-mf`, `-rd`, `-qM`, and `-vqD`. Kilo ignores case on Windows,
+  so `-m` and `-c` also ask there. `xargs` asks before it runs `git branch`.
+- Deny `git reset --hard`, also after other arguments, `git clean`, `git stash clear`, `git tag -d` and
+  `--delete`, forced worktree removal, `git filter-branch`, `git filter-repo`, `gh pr merge`, and `kubectl delete`.
   Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
   `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`, `dotnet nuget push`,
   `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`, `uv publish`, `poetry publish`,
@@ -169,7 +164,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   into a shell. Root `AGENTS.md` Tool Selection prefers the native edit and web tools. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
   any position, and for `$` or backtick expansions. Outside the temporary folder, `rm -rf` and `rm -fr` are denied.
-  `find` asks for its delete and execute actions, and `xargs` asks before it runs `rm`. `sudo` asks. PowerShell
+  `find` asks for `-delete` and for `-exec` or `-execdir` that runs `rm`, and `xargs` asks before it runs `rm`. The
+  `-exec` rule also asks for other text that contains `rm `, such as `-exec grep "form "`. `sudo` asks. PowerShell
   (`powershell` and `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also
   through `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
@@ -220,7 +216,9 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   SQL that a database client runs. Root `AGENTS.md` Shell Safety lists the commands agents must not run without
   specific approval, and its authorization rules cover commits, pushes, and other externally visible actions.
   Agents run project scripts through the shell, so `shell.env` scrubbing covers them.
-- Keep permissions minimal. Prefer a tool-prefix allow with explicit approval or denial exceptions when it needs fewer
+- Keep permissions minimal. Allow by default and add an ask or deny only for what agents are likely to try during
+  normal work and the user wants to limit. Set each global rule to what most agents need, and give the other agents
+  their own rule. Prefer a tool-prefix allow with explicit approval or denial exceptions when it needs fewer
   rules than an allowlist of subcommands. Put broad allows before their exceptions. Use a scoped allowlist when it
   needs fewer rules or the exceptions cannot express the required boundaries. Preserve task authorization and safety
   requirements. Add a rule only when it changes behavior; never restate a default or an inherited rule.
@@ -234,7 +232,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   delegates only to `explore`.
   Keep delegation exact and deny by default. No routes from reviewers to writers.
   Keep `subagent_depth` at one so a primary agent can start workers but workers cannot create another Task layer.
-  `agent_manager` is a separate top-level session route, not a Task child. It asks globally and is denied for workers.
+  `agent_manager` is a separate top-level session route, not a Task child. It is denied globally and asks for `code`.
+  The read-only `agent_manager_models` tool is a separate permission and stays available.
   Verify transitive reachability and both routes without granting tools to make a check pass.
 - Skills are native `skills/<name>/SKILL.md` files with discoverable descriptions. Load stack guidance only for
   relevant work. Do not recreate language personas, automatic stage fan-out, or universal response envelopes.
@@ -263,7 +262,10 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - Keep the GitHub MCP typed and disabled without credential interpolation. Do not inspect secrets for verification.
   The Playwright MCP is enabled with its `devtools`, `network`, `pdf`, `storage`, `testing`, and `vision`
   capabilities, and its tools run without approval. `storage` tools read and set cookies and web storage in the
-  Playwright browser profile. The planner and reviewers deny them.
+  Playwright browser profile. MCP tools are denied globally, so other agents are not offered them. `code` runs
+  Playwright tools without approval and asks before GitHub tools. The explicit Playwright denial matters for native
+  `plan`: `kilo debug agent plan` resolves its Playwright rule to deny, but without the global rule `kilo run`
+  offers it the tool. `tests/mcp-access.native.ts` checks each agent's MCP tools with local stand-in servers.
 
 ## Plugin tooling
 

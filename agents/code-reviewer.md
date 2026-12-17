@@ -8,9 +8,6 @@ permission:
   edit:
     "*": deny
     "*/AppData/Local/Temp/*": allow
-  agent_manager: deny
-  github_*: deny
-  playwright_*: deny
 ---
 
 # Reviewer Standards
