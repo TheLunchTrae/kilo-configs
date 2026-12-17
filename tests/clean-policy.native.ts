@@ -208,7 +208,7 @@ test('Kilo shell policy runs everyday commands without approval', async (t) => {
     ['find . -name "*.log" -exec rm {} +', false],
     ['rm -r dist', false],
     ['powershell -Command "Remove-Item -Recurse dist"', false],
-    ['cmd /c rd /s /q dist', false],
+    ['cmd //c rd //s //q dist', false],
     ['docker volume rm fixture', false],
     ['gh pr create --title "Add soft delete" --body "Adds soft delete support"', false],
     ['gh repo delete example-invalid/does-not-exist --yes', false],

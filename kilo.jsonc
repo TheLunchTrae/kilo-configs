@@ -104,6 +104,7 @@
       "sudo *": "ask",
       "*Remove-Item*": "ask",
       "cmd* /s*": "ask",
+      "cmd* //s*": "ask",
       "rimraf *": "ask",
       "bunx *rimraf*": "ask",
       "npx *rimraf*": "ask",

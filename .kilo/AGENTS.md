@@ -120,15 +120,15 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   `block-secrets` and `scrub-secrets` plugins cover `.env` reads and secret environment variables in shell commands. The
   native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default does
   not reach them.
-- Remote, account, and global configuration changes ask: `git push`, Git global options before `push` such as
-  `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, and `terraform apply` and `destroy`.
-  The push rule for global options also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push,
-  so `gh` writes ask like `git push`. The allowed `gh` commands are `--version` and `version`; `auth status`;
-  `issue list`, `status`, and `view`; `label list`; `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`;
-  `release download`, `list`, and `view`; `repo clone` and `view`; `run download`, `list`, `view`, and `watch`;
-  `search`; `workflow list` and `view`; and `api`. `gh auth status` asks again with `-t` or `--show-token`. `gh api`
-  asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also matches `--field`, `--raw-field`, and
-  `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a GraphQL query with `-f` also ask.
+- Remote changes ask: `git push`, Git global options before `push` such as `git -C <dir> push`, `gh` commands other than
+  the allowed ones, `docker push`, and `terraform apply` and `destroy`. The push rule for global options also asks for
+  `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like `git push`. The allowed
+  `gh` commands are `--version` and `version`; `auth status`; `issue list`, `status`, and `view`; `label list`;
+  `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and `view`; `repo clone`
+  and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`; and `api`.
+  `gh auth status` asks again with `-t` or `--show-token`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and
+  `--input`. The `-f` rule also matches `--field`, `--raw-field`, and `-f` inside a path such as
+  `contents/my-feature.md`. A `-X GET` read and a GraphQL query with `-f` also ask.
 - Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch and tag changes, and
   worktrees. These Git rules ask because they discard uncommitted work: `git checkout` with `--`, with an argument that
   contains `.` or ends in `/`, or with `-f` or `--force` and its abbreviations; `git switch` with `-f`, `--force`,
@@ -156,28 +156,26 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   any position, and for `$` or backtick expansions. Outside the temporary folder, `rm -rf` and `rm -fr` are denied.
   `find` asks for `-delete` and for `-exec` or `-execdir` that runs `rm`, and `xargs` asks before it runs `rm`. The
   `-exec` rule also asks for other text that contains `rm `, such as `-exec grep "form "`. `sudo` asks. Commands that
-  contain `Remove-Item`, and `cmd` with a ` /s` option, such as `rd /s` and `del /s`, ask, because they delete
-  recursively without `rm`. Other PowerShell and `cmd` commands run without approval. `rimraf` asks, also through
-  `npx`, `pnpm dlx`, and `bunx`.
-  Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
+  contain `Remove-Item`, and `cmd` with a ` /s` or ` //s` option, such as `rd /s` and `del /s`, ask, because they delete
+  recursively without `rm`. Other PowerShell and `cmd` commands run without approval. `rimraf` asks, also through `npx`,
+  `pnpm dlx`, and `bunx`. Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
   Temporary-folder deletes: `rm` with options runs without approval when one option word is followed by one path that
   starts with `~/AppData/Local/Temp/`, `/tmp/`, `$TEMP/`, or `$TMP/`, the variables also after `"`, with at least one
   character after the slash. These allows come after the `rm` asks and denies. Later rules restore the earlier result
   for a second word after the options or a `..`: `rm -* * ?*` and `rm -* *..*` ask, and their `rm -rf` and `rm -fr`
-  forms deny. So a second path, a redirection such as `2>/dev/null`, `--`, or a second option word keeps the earlier
-  ask or deny. The rules do not change non-temporary deletes. Kilo patterns cannot match a literal `*` or `?`, so
-  `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder. The rules match path text and do not follow links.
-  The `~` allows assume that Git Bash's `HOME` is the user profile folder, which Kilo's external-directory check
-  uses for `~`. If `HOME` names another folder, such as after `HOME=...;` earlier in the same command, a
-  `~/AppData/Local/Temp/<name>` delete reaches that folder's `AppData/Local/Temp/<name>` without approval. Git Bash
-  maps `/tmp` through its mount table instead, so root `AGENTS.md` writes shell paths with `/tmp`.
-  Kilo's external-directory check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`,
-  `~user`, brace-expanded paths, and relative paths after a `cd` to an expanded directory as project paths. It allows
-  Kilo's own temporary folder, `os.tmpdir()` plus `kilo`, and its tool-output directory without a prompt. It also
-  allows discovered skill directories outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`.
-  Commands and edits in a sibling worktree such as `../topic` ask through this check.
-  `git worktree add ../topic` and `git -C ../topic` do not. Agent Manager worktrees live in `.kilo/worktrees/` inside
-  the project, so they do not ask either.
+  forms deny. So a second path, a redirection such as `2>/dev/null`, `--`, or a second option word keeps the earlier ask
+  or deny. The rules do not change non-temporary deletes. Kilo patterns cannot match a literal `*` or `?`, so
+  `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder. The rules match path text and do not follow links. The
+  `~` allows assume that Git Bash's `HOME` is the user profile folder, which Kilo's external-directory check uses for
+  `~`. If `HOME` names another folder, such as after `HOME=...;` earlier in the same command, a
+  `~/AppData/Local/Temp/<name>` delete reaches that folder's `AppData/Local/Temp/<name>` without approval. Git Bash maps
+  `/tmp` through its mount table instead, so root `AGENTS.md` writes shell paths with `/tmp`. Kilo's external-directory
+  check skips expanded paths, ANSI-C strings, and leading globs. It treats `~+`, `~-`, `~user`, brace-expanded paths,
+  and relative paths after a `cd` to an expanded directory as project paths. It allows Kilo's own temporary folder,
+  `os.tmpdir()` plus `kilo`, and its tool-output directory without a prompt. It also allows discovered skill directories
+  outside Kilo's configuration directories, such as `~/.agents/skills/<name>/`. Commands and edits in a sibling worktree
+  such as `../topic` ask through this check. `git worktree add ../topic` and `git -C ../topic` do not. Agent Manager
+  worktrees live in `.kilo/worktrees/` inside the project, so they do not ask either.
 - Temporary folder: the global `external_directory` rule allows `*/AppData/Local/Temp/*`. Its leading `*` also
   matches the temporary folder of another user profile, which Windows file permissions normally protect. On Windows,
   Kilo converts a POSIX shell path that starts with `/` through `cygpath -w`, so a Git Bash `/tmp` path resolves to
