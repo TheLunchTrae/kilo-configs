@@ -161,10 +161,10 @@ requirements.
 
 ## Shell Safety
 
-Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, branch
-deletion, `rm` with options outside the temporary folder, PowerShell and `cmd`, commands that discard uncommitted
-work, database and container volume drops, and other deletes an agent might need.
-It denies rarely needed destructive commands and package publishing.
+Most shell commands run without approval. The configuration asks before `git push`, GitHub changes, `sudo`, `rm` with
+options outside the temporary folder, recursive deletes through PowerShell and `cmd`, commands that discard
+uncommitted work, and database and container volume drops. It denies hard resets, `git clean`, pull request merges,
+and package publishing.
 Global permissions and other settings live in `kilo.jsonc`. Permanent approvals update that file.
 Do not run the following kinds of commands without the user's specific approval.
 When a step needs one, give the user the exact command and its effect, and wait. The user runs any command the
@@ -258,8 +258,8 @@ many locations, and reproducing a behavior. Many slow manual calls are a reason 
 - Remove the temporary files that the task created, unless they are a requested deliverable. Write each delete as
   one command for one path, in the form `rm -rf /tmp/<path>`. `rm -rf`, `rm -r`, `rm -f`, and `rm -d` run without
   approval only for one path in that form or as `~/AppData/Local/Temp/<path>`. The configuration asks before or
-  denies a delete with an absolute path, more than one path, or a path with a variable, quote, brace, bracket, `..`,
-  or redirection. If the configuration denies a delete, Task Scope and Authorization applies.
+  denies other forms, such as a quoted or absolute path, more than one path, a variable, or `..`. If the
+  configuration denies a delete, Task Scope and Authorization applies.
 - If no permitted mechanism can complete an operation, report the limitation.
 
 ### Project commands and deliverables

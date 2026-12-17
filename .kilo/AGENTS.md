@@ -72,8 +72,7 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Direct `anthropic/` identifiers do not become Kilo Gateway identifiers.
   Account access and model availability require a separate user-side check.
   Every agent names an `anthropic/` model directly, so the Anthropic provider must be connected; there is no fallback.
-- Kilo forcibly denies tools for `summary`, `compaction`, and `title`.
-  Their retained `edit: { "*": ask }` settings express the source policy but do not override that native restriction.
+- Kilo forcibly denies tools for `summary`, `compaction`, and `title`, so their agent settings set only models.
   Kilo also enforces a read-only shell allowlist for `explore`.
 - Set models natively with `model` and `variant`. Do not add `modelRef`, `models.jsonc`, or `{{include:...}}`;
   they were plugin contracts, not native Kilo features.
@@ -103,16 +102,17 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   Keep personal JSON and JSONC configs free of explanatory code comments.
 - Preserve provider/model choices unless explicitly requested. Inspect installed dependencies and current native
   behavior before changing runtime assumptions. Do not infer loading or permissions from JSON parsing alone.
-- Preserve system edit approval, title/compaction `variant`, the global Task denial, ordered shell rules,
-  and secret Read guards. Agent permissions append to global rules; the last matching rule wins.
+- Preserve title/compaction `variant`, the global Task denial, ordered shell rules, and secret Read guards.
+  Agent permissions append to global rules; the last matching rule wins.
 - Keep object-valued permissions in object form across global defaults, JSON agent overrides, and agent frontmatter.
   Use `edit: { "*": allow }` in YAML to override `"edit": { "*": "ask" }`; do not use `edit: allow`.
 - The global shell default is `allow`: `"*": "allow"` is the first `bash` rule. The rules after the default ask or deny
-  for commands that agents are likely to run during normal work and that are hard to reverse, discard uncommitted
-  work, change remote services, registries, or accounts, need elevated rights, or can expose secrets. The last match
-  wins. Do not add rules for commands that agents run only when the user asks, such as account logins, registry
-  ownership changes, reflog expiry, or `gh` deletes that the `gh` ask already covers. Root `AGENTS.md` Shell Safety
-  still tells agents not to run them without approval.
+  for commands that agents are likely to run during normal work and that cannot be undone, such as recursive deletes
+  and discarded uncommitted work, or that change remote services or registries, need elevated rights, or can expose
+  secrets. The last match wins. Commands that Git or the user can undo run without approval, such as branch and tag
+  deletion, which the reflog or a fetch restores. Do not add rules for commands that agents run only when the user
+  asks, such as history rewrites, reflog expiry, or account logins, or for obfuscated forms that agents do not write.
+  Root `AGENTS.md` Shell Safety still tells agents not to run them without approval.
   Add an allow only to narrow an earlier ask. Do not restate the default. Prefer simple prefixes such as
   `git push *` over flag variants, and use a command boundary for short names: `rm *` must not match `rmdir`.
   Kilo's built-in shell rules come before the global rules, so the default also overrides the built-in asks.
@@ -122,36 +122,27 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
   The native `explore` and `plan` agents append their read-only shell ceiling after the global rules, so the default
   does not reach them.
 - Remote, account, and global configuration changes ask: `git push`, Git global options before `push` such as
-  `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, `terraform apply` and `destroy`,
-  `npm config`, and `git config` with `--global` or `--system`, also for reads. The push rule for global options
-  also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like
-  `git push`. The allowed `gh` commands are `--version` and `version`; `auth status`; `issue list`, `status`, and
-  `view`; `label list`; `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and
-  `view`; `repo clone` and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`;
-  and `api`. `gh auth status` asks again with `-t` or `--show-token`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also
-  matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a
-  GraphQL query with `-f` also ask.
-- Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch creation and switches,
-  and worktrees. These Git rules ask because they discard uncommitted work, remove references, or stage ignored
-  files: `git checkout` with `--`, with an argument that contains `.` or ends in `/`, or with `-f` or `--force` and
-  its abbreviations; `git switch` with `-f`, `--force`, `--force-create`, or `--discard-changes` and its
-  abbreviations; `git restore`, except `git restore --staged` without `-W` or `--worktree`; `git rm` with `-f`, one
-  letter before `f`, or `--force`; `git stash drop`; plain `git worktree remove`; Git global
-  options before `reset --hard` or `clean`; and `git add` with `-f` or `--force`. The `.` rule matches `.`, `./src`,
-  and file names with an extension. Branch names cannot start with `.`, but the rule also asks for names such as
-  `release-1.2`. Not matched: `git checkout` paths without `.`, `--`, or a trailing `/`, such as
-  `git checkout Makefile` and `git checkout HEAD src`; option groups such as `-qf`; `-p` and `--patch`; `-B`; and
-  `git worktree add -B`, which also resets an existing branch.
-  Root `AGENTS.md` tells agents to use `git switch` to change branches. Kilo ignores case on Windows, so a `-B` or
-  `-C` rule would also ask for `-b` and `-c`. `git checkout -B` and `git switch -C` therefore run without approval
-  and can reset an existing branch; its old commit stays in the reflog. On Windows, `-w` in a `git restore --staged`
-  path and `-x` in a `gh api` path also ask.
-  `git branch *` asks for options that delete, force, or overwrite a branch: `-d`, `-D`, `--delete` and its
-  abbreviations, `-f`, `--forc` and `--force`, `-M`, and `-C`. The `--d` rule also asks for branch names that contain
-  `--d`. Not matched: option groups such as `-qf`, `-mf`, `-rd`, `-qM`, and `-vqD`. Kilo ignores case on Windows,
-  so `-m` and `-c` also ask there. `xargs` asks before it runs `git branch`.
-- Deny `git reset --hard`, also after other arguments, `git clean`, `git stash clear`, `git tag -d` and
-  `--delete`, forced worktree removal, `git filter-branch`, `git filter-repo`, `gh pr merge`, and `kubectl delete`.
+  `git -C <dir> push`, `gh` commands other than the allowed ones, `docker push`, and `terraform apply` and `destroy`.
+  The push rule for global options also asks for `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push,
+  so `gh` writes ask like `git push`. The allowed `gh` commands are `--version` and `version`; `auth status`;
+  `issue list`, `status`, and `view`; `label list`; `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`;
+  `release download`, `list`, and `view`; `repo clone` and `view`; `run download`, `list`, `view`, and `watch`;
+  `search`; `workflow list` and `view`; and `api`. `gh auth status` asks again with `-t` or `--show-token`. `gh api`
+  asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also matches `--field`, `--raw-field`, and
+  `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a GraphQL query with `-f` also ask.
+- Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch and tag changes, and
+  worktrees. These Git rules ask because they discard uncommitted work: `git checkout` with `--`, with an argument that
+  contains `.` or ends in `/`, or with `-f` or `--force` and its abbreviations; `git switch` with `-f`, `--force`,
+  `--force-create`, or `--discard-changes` and its abbreviations; `git restore`, except `git restore --staged` without
+  `-W` or `--worktree`; `git rm` with `-f`, one letter before `f`, or `--force`; `git stash drop`; and Git global
+  options before `reset --hard` or `clean`. The `.` rule matches `.`, `./src`, and file names with an extension. Branch
+  names cannot start with `.`, but the rule also asks for names such as `release-1.2`. Not matched: `git checkout` paths
+  without `.`, `--`, or a trailing `/`, such as `git checkout Makefile` and `git checkout HEAD src`; option groups such
+  as `-qf`; `-p` and `--patch`; `-B`; and `git worktree add -B`, which also resets an existing branch. Root `AGENTS.md`
+  tells agents to use `git switch` to change branches. On Windows, `-w` in a `git restore --staged` path and `-x` in a
+  `gh api` path also ask.
+- Deny `git reset --hard`, also after other arguments, `git clean`, forced worktree removal, `gh pr merge`, and
+  `kubectl delete`.
   Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
   `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`, `dotnet nuget push`,
   `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`, `uv publish`, `poetry publish`,
@@ -165,18 +156,18 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
   any position, and for `$` or backtick expansions. Outside the temporary folder, `rm -rf` and `rm -fr` are denied.
   `find` asks for `-delete` and for `-exec` or `-execdir` that runs `rm`, and `xargs` asks before it runs `rm`. The
-  `-exec` rule also asks for other text that contains `rm `, such as `-exec grep "form "`. `sudo` asks. PowerShell
-  (`powershell` and `pwsh`) and `cmd` ask, because they can delete recursively without `rm`. `rimraf` asks, also
-  through `npx`, `pnpm dlx`, and `bunx`.
+  `-exec` rule also asks for other text that contains `rm `, such as `-exec grep "form "`. `sudo` asks. Commands that
+  contain `Remove-Item`, and `cmd` with a ` /s` option, such as `rd /s` and `del /s`, ask, because they delete
+  recursively without `rm`. Other PowerShell and `cmd` commands run without approval. `rimraf` asks, also through
+  `npx`, `pnpm dlx`, and `bunx`.
   Kilo's shell permission patterns render `$'...'` as `_'...'`, so the `rm` exceptions miss it.
   In the temporary folder, `rm -rf`, `rm -r`, `rm -R`, `rm -f`, and `rm -d` run without approval for one path that
   starts with `~/AppData/Local/Temp/` or `/tmp/`. The allows name each option, because a pattern character for the
   option would also match a lone `-`, which Bash passes to `rm` as a file name, or a glob such as `-*`. The allows are
   anchored after the option, so an earlier path such as `build<<<~/AppData/Local/Temp/x` does not match them. The rules
-  after those allows restore the usual ask or deny when the command also contains a space or tab, `$`, a backtick, a
-  quote, `{`, `[`, `<`, `>`, `..`, `/./`, or `//`. These characters can add a second path, expand to another path, or
-  redirect input or output. Kilo changes backslashes to `/` in patterns and commands before it matches them, so `/./`
-  and `//` also catch escaped dots such as `.\./`, and `'` catches `$'...'`. `rm -fr` stays denied. Absolute paths, such
+  after those allows restore the usual ask or deny when the command also contains a space, `$`, or `..`, which agents
+  write to delete a second path, a variable path, or a parent folder. Obfuscated paths, such as quotes, braces,
+  brackets, or escaped dots inside the path, are not matched. `rm -fr` stays denied. Absolute paths, such
   as `C:/Users/...` or `/c/Users/...`, and `$TEMP` and `$TMP` paths get no allow, because a variable can be empty or
   hold another path. Kilo patterns cannot match a literal `*` or `?`, so the rules cannot block globs:
   `rm -rf ~/AppData/Local/Temp/*` empties the temporary folder, and before Bash 5.2 a glob such as `.*` also matches

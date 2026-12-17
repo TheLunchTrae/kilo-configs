@@ -38,8 +38,7 @@
     },
     "bash": {
       "*": "allow",
-      "cmd *": "ask",
-      "cmd.exe *": "ask",
+      "cmd* /s*": "ask",
       "docker *prune*": "ask",
       "docker compose *down *-v*": "ask",
       "docker push *": "ask",
@@ -86,29 +85,12 @@
       "git -* clean *": "ask",
       "git -* push *": "ask",
       "git -* reset --hard*": "ask",
-      "git add *--force*": "ask",
-      "git add -f*": "ask",
-      "git add * -f*": "ask",
-      "git branch -d*": "ask",
-      "git branch -D*": "ask",
-      "git branch * -d*": "ask",
-      "git branch * -D*": "ask",
-      "git branch *--d*": "ask",
-      "git branch -f*": "ask",
-      "git branch * -f*": "ask",
-      "git branch *--forc*": "ask",
-      "git branch -C*": "ask",
-      "git branch * -C*": "ask",
-      "git branch -M*": "ask",
-      "git branch * -M*": "ask",
       "git checkout *-- *": "ask",
       "git checkout *--f*": "ask",
       "git checkout *.*": "ask",
       "git checkout */ *": "ask",
       "git checkout -f*": "ask",
       "git checkout * -f*": "ask",
-      "git config *--global*": "ask",
-      "git config *--system*": "ask",
       "git push *": "ask",
       "git restore *": "ask",
       "git restore --staged *": "allow",
@@ -123,13 +105,10 @@
       "git switch *--f*": "ask",
       "git switch -f*": "ask",
       "git switch * -f*": "ask",
-      "git worktree remove *": "ask",
-      "npm config *": "ask",
       "bunx *rimraf*": "ask",
       "npx *rimraf*": "ask",
       "pnpm dlx *rimraf*": "ask",
-      "powershell*": "ask",
-      "pwsh*": "ask",
+      "*Remove-Item*": "ask",
       "rimraf *": "ask",
       "rm -*": "ask",
       "rm * -*": "ask",
@@ -138,7 +117,6 @@
       "sudo *": "ask",
       "terraform apply *": "ask",
       "terraform destroy *": "ask",
-      "xargs *git branch *": "ask",
       "xargs *rm *": "ask",
       "*--accept-data-loss*": "ask",
       "*--force-reset*": "ask",
@@ -155,13 +133,8 @@
       "gem push *": "deny",
       "gh pr merge *": "deny",
       "git clean *": "deny",
-      "git filter-branch *": "deny",
-      "git filter-repo *": "deny",
       "git reset --hard*": "deny",
       "git reset * --hard*": "deny",
-      "git stash clear *": "deny",
-      "git tag *--delete*": "deny",
-      "git tag -d*": "deny",
       "git worktree remove * -f*": "deny",
       "git worktree remove *--force*": "deny",
       "git worktree remove -f*": "deny",
@@ -187,30 +160,10 @@
       "rm -rf /tmp/?*": "allow",
       "rm -? * ?*": "ask",
       "rm -rf * ?*": "deny",
-      "rm -? *\t*": "ask",
-      "rm -rf *\t*": "deny",
       "rm -? *$*": "ask",
       "rm -rf *$*": "deny",
-      "rm -? *`*": "ask",
-      "rm -rf *`*": "deny",
-      "rm -? *'*": "ask",
-      "rm -rf *'*": "deny",
-      "rm -? *\"*": "ask",
-      "rm -rf *\"*": "deny",
-      "rm -? *{*": "ask",
-      "rm -rf *{*": "deny",
-      "rm -? *[*": "ask",
-      "rm -rf *[*": "deny",
-      "rm -? *<*": "ask",
-      "rm -rf *<*": "deny",
-      "rm -? *>*": "ask",
-      "rm -rf *>*": "deny",
       "rm -? *..*": "ask",
       "rm -rf *..*": "deny",
-      "rm -? */./*": "ask",
-      "rm -rf */./*": "deny",
-      "rm -? *//*": "ask",
-      "rm -rf *//*": "deny",
       "twine upload *": "deny",
       "uv publish *": "deny",
       "yarn npm publish *": "deny",
@@ -291,30 +244,15 @@
     },
     "summary": {
       "model": "anthropic/claude-sonnet-5-5",
-      "variant": "medium",
-      "permission": {
-        "edit": {
-          "*": "ask"
-        }
-      }
+      "variant": "medium"
     },
     "compaction": {
       "model": "anthropic/claude-sonnet-5-5",
-      "variant": "medium",
-      "permission": {
-        "edit": {
-          "*": "ask"
-        }
-      }
+      "variant": "medium"
     },
     "title": {
       "model": "anthropic/claude-haiku-5-5",
-      "variant": "low",
-      "permission": {
-        "edit": {
-          "*": "ask"
-        }
-      }
+      "variant": "low"
     }
   },
   "watcher": {
