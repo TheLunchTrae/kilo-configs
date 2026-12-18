@@ -2,7 +2,7 @@
   "$schema": "https://app.kilo.ai/tui.json",
   "theme": "pink",
   "plugin": [
-    "@lunchbox-labs/kilo-tool-inspector@^1.0.0",
+    "@lunchbox-labs/kilo-tool-inspector@~1.2.0",
     "./extensions/session-tools/config.ts",
     "./extensions/session-tools/context.ts"
   ]
