@@ -12,7 +12,7 @@ Read affected source before editing. Follow root authorization, tool-selection, 
 
 ## Kilo runtime
 
-The configuration targets [Kilo 7.8.40](https://github.com/Kilo-Org/kilocode/releases/tag/v7.8.40).
+The configuration targets [Kilo 7.9.1](https://github.com/Kilo-Org/kilocode/releases/tag/v7.9.1).
 Use Kilo configuration and state paths. Preserve published API identifiers that the current plugins require.
 
 ### Configuration paths
@@ -31,6 +31,7 @@ Use Kilo configuration and state paths. Preserve published API identifiers that 
 
 Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does not read OpenCode directories or
 `OPENCODE_*` variables. Model Profiles and Prompt Composer are retired: do not register them again.
+Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one minor and update it with the Kilo pin.
 
 - Kilo installs each npm plugin specifier once into `$XDG_CACHE_HOME/kilo/packages/<specifier>`
   (else `~/.cache/kilo/packages/`) and does not refresh it. The plugin cache refresh under Plugin contracts removes
@@ -91,8 +92,8 @@ Tool Inspector is the only Lunchbox plugin. It uses its Kilo package and does no
 - Configuration and discovery:
   [Kilo CLI](https://kilo.ai/docs/code-with-ai/platforms/cli),
   [plugins](https://kilo.ai/docs/automate/extending/plugins),
-  [released reference resolution](https://github.com/Kilo-Org/kilocode/blob/v7.8.40/packages/opencode/src/kilocode/reference.ts),
-  [released agent policy](https://github.com/Kilo-Org/kilocode/blob/v7.8.40/packages/opencode/src/kilocode/agent/index.ts).
+  [released reference resolution](https://github.com/Kilo-Org/kilocode/blob/v7.9.1/packages/opencode/src/kilocode/reference.ts),
+  [released agent policy](https://github.com/Kilo-Org/kilocode/blob/v7.9.1/packages/opencode/src/kilocode/agent/index.ts).
 
 ## Configuration and prompts
 

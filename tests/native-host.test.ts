@@ -9,7 +9,7 @@ test('direct native tests require runner selection and reject a matching unsuppo
     /Native Kilo must satisfy/,
   );
   assert.throws(
-    () => nativeBinary({ KILO_BIN: process.execPath, KILO_NATIVE_VERSION: '7.8.40' }),
+    () => nativeBinary({ KILO_BIN: process.execPath, KILO_NATIVE_VERSION: '7.9.1' }),
     /Native executable changed/,
   );
 });
