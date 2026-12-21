@@ -5,9 +5,10 @@ description: Use when investigating performance bottlenecks or comparing impleme
 
 # Measured performance
 
-A performance claim needs a measurement behind it. Research-only and execution-only assignments return findings and
-measurements without edits. When I or the project limit verification, read `@agent-references/verification-scope.md`
-before you measure. Keep an approved but unmeasured change distinct from a demonstrated improvement.
+A performance claim needs a measurement behind it.
+Research-only and execution-only assignments return findings and measurements without edits.
+When I or the project limit verification, read `@agent-references/verification-scope.md` before you measure.
+Keep an approved but unmeasured change distinct from a demonstrated improvement.
 
 1. Identify the user-visible slow path and objective. Distinguish latency, throughput, startup, and resource use.
 2. Inspect existing benchmarks, traces, datasets, and commands. Prefer safe, local, repeatable measurements.
@@ -19,14 +20,16 @@ before you measure. Keep an approved but unmeasured change distinct from a demon
 
 ## Compare implementations
 
-Define one correctness contract before comparing candidates. Include relevant output types, errors, boundary cases,
-precision, and side effects. Use the same cases and expected results for every candidate, with an independent oracle
-when available. Retain mismatching inputs as counterexamples. Separate passing suites do not establish equivalence.
+Define one correctness contract before comparing candidates.
+Include relevant output types, errors, boundary cases, precision, and side effects.
+Use the same cases and expected results for every candidate, with an independent oracle when available.
+Retain mismatching inputs as counterexamples. Separate passing suites do not establish equivalence.
 Do not rank candidates that fail the shared contract as interchangeable implementations.
 
-For timing comparisons, retain every raw trial and record warmup conditions. Use consistent warmup and alternate
-execution order when order can bias results. Report the distribution or representative values with their spread,
-not just the fastest run. If subtracting a baseline, retain raw baseline and candidate measurements separately.
+For timing comparisons, retain every raw trial and record warmup conditions.
+Use consistent warmup and alternate execution order when order can bias results.
+Report the distribution or representative values with their spread, not just the fastest run.
+If subtracting a baseline, retain raw baseline and candidate measurements separately.
 
 ## Limits and reporting
 
