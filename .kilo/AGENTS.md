@@ -97,6 +97,10 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
 
 ## Configuration and prompts
 
+- For Kilo configuration, agents, permissions, commands, or skills, load the built-in `kilo-config` skill and check its
+  advice against the installed version and the effective configuration. It describes permission rules as first-match,
+  but the runtime uses the last match, so put broad fallbacks before their exceptions and don't copy its fallback-last
+  examples. Don't add a duplicate configuration skill to this repository.
 - Native agent files own prompts, modes, colors, `model`, `variant`, and custom agent permissions.
   `kilo.jsonc` owns the main settings, built-in agent settings, models, and permissions, and the complete global
   permission block. Keep the shell default, its exceptions, and permanent approvals in that file.
@@ -339,13 +343,27 @@ Their TUI-only entrypoints are registered in `tui.jsonc` and stay outside server
 Keep config/context views read-only and preserve evidence limits. Session Bookmarks is retired.
 Leave existing bookmark data untouched. Do not add workflow-stage tracking to these panels.
 
+## Writing prompts
+
+Root `AGENTS.md`, agents, skills, commands, and references load into sessions in every project, so each line costs
+attention everywhere. Current models follow plain instructions well, and heavy steering works against them.
+
+- Keep what an agent can't learn from the code or the configuration, such as a host quirk, a preference that differs
+  from good defaults, or the reason for a rule. Don't describe the folder structure or restate configuration rules.
+- Give the goal and the reason, not a step-by-step script. Put real multi-step procedures in a skill.
+- Write rules as plain sentences. All-caps emphasis such as IMPORTANT or MUST makes models apply a rule too widely.
+- If a rule must never be broken, enforce it with a permission rule, a plugin, or a test, and keep one plain sentence
+  in the prompt that explains it.
+- Drop rules that only correct a one-off mistake or an older model's habit, and rules that a linter or formatter
+  checks.
+- When you shorten an instruction, check that its conditions and exceptions survive. Report behavior changes
+  separately from wording changes.
+
 ## Documentation and third-party material
 
 Read `@agent-references/asd-ste100.md`; apply repository rules first. Use LF, readable Markdown, and 120-character
 lines except indivisible URLs or literals. Preserve code, paths, identifiers, uncertainty, and requirement strength.
-Use two spaces for YAML indentation. Write prompts, agents, skills, and commands by the root `AGENTS.md` "Writing
-instructions" rules: keep what the code and configuration can't show, give goals with reasons, use plain sentences
-without all-caps emphasis, and move rules that must hold into permissions, plugins, or tests.
+Use two spaces for YAML indentation.
 
 Before adapting third-party text, inspect the source and license. Required notices belong in `notices/` with covered
 files identified in the README. Keep the root license separate and include notices with standalone distributions.

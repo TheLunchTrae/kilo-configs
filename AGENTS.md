@@ -1,8 +1,7 @@
 # Working with me
 
-These instructions apply to every session. Project instructions and the code itself take precedence where they
-differ. The permission rules in `kilo.jsonc` and the local plugins enforce the hard limits; this file explains the
-intent behind them and covers what the configuration cannot check.
+This is my global prompt for every project. A project's own instructions and its code take precedence where they
+differ. Permission rules and local plugins block some actions outright; the rules here cover what they can't check.
 
 ## Communication
 
@@ -121,10 +120,6 @@ When the work touches one of these stacks, load its skill: `go`, `typescript` (T
 (including Laminas and Mezzio), `persistence` (EF Core, Doctrine), or `ci` (GitHub Actions, GitLab CI). Check the
 installed versions first, because the skills note version-specific behavior.
 
-For Kilo configuration, agents, permissions, commands, or skills, load the built-in `kilo-config` skill and check its
-advice against the installed version and the effective configuration. It describes permission rules as first-match,
-but the runtime uses the last match, so put broad fallbacks before their exceptions.
-
 Before you write or substantially revise documentation, such as a README, guide, API docs, or docstrings, read
 `@agent-references/asd-ste100.md`. The repository's own documentation rules come first.
 
@@ -143,19 +138,3 @@ Before you write or substantially revise documentation, such as a README, guide,
   `@agent-references/verification-scope.md`.
 - For a cheap choice, such as a variable name or a log line, decide and state the assumption. Stop and ask when an
   open decision would be costly to get wrong, such as a data model, authentication, deletion, or a public API.
-
-## Writing instructions
-
-When you write or edit prompts, agents, skills, commands, or notes that later sessions read:
-
-- Keep what an agent can't learn from the code or the configuration, such as the exact test command, a service that
-  still uses a legacy API, or a preference that differs from good defaults. Don't describe the folder structure.
-- Give the goal and the reason, not a step-by-step script. Put real multi-step procedures in a skill.
-- Write rules as plain sentences. All-caps emphasis such as IMPORTANT or MUST makes models apply a rule too widely.
-- If a rule must never be broken, enforce it with a permission rule, a plugin, or CI, and keep one plain sentence
-  that explains it.
-- Drop rules that only correct a one-off mistake or an older model's habit, and rules that a linter or formatter
-  checks.
-- When you shorten an instruction, check that its conditions and exceptions survive. Report behavior changes
-  separately from wording changes.
-
