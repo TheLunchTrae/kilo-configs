@@ -14,7 +14,7 @@ Inspect the project root and state conventions. Prefer its established planning 
 Otherwise, propose `.kilo/task-state/<task-id>/HANDOFF.md` under the work project's root.
 Do not assume this proposed path exists. Use a simple task ID without separators or traversal.
 Confirm the destination, including symlink resolution, remains inside the project.
-Never write work-project state into the global Kilo configuration directory.
+Don't write work-project state into the global Kilo configuration directory, because it ships to every project.
 
 Saving needs authorization. `/checkpoint` authorizes a new checkpoint, not overwriting unrelated content.
 Preserve notes and uncommitted changes. Return the handoff in chat if writing is blocked.
@@ -36,8 +36,8 @@ Attempts made and their results:
 Blockers and next bounded action:
 ```
 
-Include relevant facts and brief evidence, not terminal history, credentials, tokens, private datasets, or
-unredacted logs.
+Include relevant facts and brief evidence,
+not terminal history, credentials, tokens, private datasets, or unredacted logs.
 Preserve uncertainty. Without hashes, identify captured content and require re-reading those files on resume.
 Git HEAD alone does not identify dirty or untracked content.
 

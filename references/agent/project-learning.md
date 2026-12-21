@@ -3,17 +3,20 @@
 Assess explicitly requested failure prevention, evidenced recurring mistakes, or repeated attempts stopped by a blocker.
 Primary agents and specialists use available evidence within their task, role, and stopping conditions.
 Do not delay required immediate reporting to complete this assessment.
-An accepted verification limitation alone is not a recurring mistake
-or a reason to propose verification infrastructure. Preserve separately evidenced failures and defects.
+An accepted verification limitation alone is not a recurring mistake or a reason to propose verification infrastructure.
+Preserve separately evidenced failures and defects.
 
 ## Assess the cause and prevention
 
 1. Describe the failure pattern and affected scope. Identify supporting evidence and its source state.
    Separate personally observed evidence from supplied results and assumptions.
 2. Distinguish unclear requirements, missing or stale context, unavailable access, missing tools or coverage,
-   and implementation or reasoning errors. State unknown causes explicitly.
+   and implementation or reasoning errors.
+   State unknown causes explicitly.
 3. When evidence supports durable prevention, propose at most one targeted improvement to the project.
-   Prefer an existing test, lint rule, or interface contract over a long global prompt.
+   Prefer a test, lint rule, permission rule, plugin, or interface contract to a prompt line,
+   because a prompt line is still up to the model and can be lost after compaction.
+   Don't add a rule that only corrects a one-off mistake.
    Reuse existing project documentation and tools when they address the cause.
 4. For a proposed change, identify a check that would verify the prevention.
    Distinguish proposed checks from observed results.

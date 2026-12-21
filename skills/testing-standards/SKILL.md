@@ -5,10 +5,10 @@ description: Use when planning, writing, reviewing, or removing tests, to decide
 
 # Testing standards
 
-Apply when planning, writing, reviewing, or removing tests. Follow project and language rules within assigned scope,
-permissions, and approved verification boundaries.
-When the user or project limits verification, read `@agent-references/verification-scope.md` first. Honor its
-separate limits on discovery, test generation, execution, and infrastructure changes throughout the work.
+A test is worth having when it would catch a plausible defect for the right reason.
+Project and language rules come first.
+When I or the project limit verification, read `@agent-references/verification-scope.md` first;
+it separates limits on discovery, test generation, execution, and infrastructure changes.
 
 ## Decide what evidence is needed
 
@@ -19,18 +19,17 @@ For each proposed test or material test change, identify:
 - The gap in existing coverage. Reuse or extend sufficient tests before adding another case or test layer.
 - The real entry point and dependencies needed to observe that defect, including any limits introduced by substitutes.
 
-Use the least costly level that can prove the claim. Unit checks can cover detailed rules, integration checks can
-cover collaborating components, and end-to-end checks can cover complete application journeys.
+Use the least costly level that can prove the claim.
+Unit checks can cover detailed rules, integration checks can cover collaborating components,
+and end-to-end checks can cover complete application journeys.
 Do not repeat every case at every level. Explain the distinct risk when more than one level covers related behavior.
 Use `end-to-end-tests` when a changed user journey or integration risk needs coverage through the application.
 Do not require an end-to-end test for every small edit or an arbitrary coverage percentage.
 
-Prefer public behavior and established interfaces. Do not expose private functions or add runtime flags solely to test
-incidental implementation details. Explicitly propose needed testability changes and preserve production contracts.
+Prefer public behavior and established interfaces.
+Do not expose private functions or add runtime flags solely to test incidental implementation details.
+Explicitly propose needed testability changes and preserve production contracts.
 Legitimate dependency boundaries and stable test identifiers are not inherently bad test seams.
-
-Honor approved exclusions and verification limits; report their effects in the coverage map and handoff.
-Do not invent checklist infrastructure work or report excluded checks as passing.
 
 ## Inspect the test's claim
 
@@ -50,25 +49,26 @@ Inspect for these failure modes:
 - A check passes without observing an outcome, such as optional assertions, swallowed failures, or no collected cases.
 - The name or claimed coverage exceeds the input, execution path, or assertions actually exercised.
 
-Investigate these signals in existing tests; do not automatically delete tests. Before accepting new tests,
-resolve the problem or identify the independent contract.
+Investigate these signals in existing tests; do not automatically delete tests.
+Before accepting new tests, resolve the problem or identify the independent contract.
 Static checks, exact bytes, call order, snapshots, exports, and inventories can be the contract for protocols,
-configuration, compatibility, security, packaging, generated artifacts, or migrations. Judge their actual failure
-mode and consumer. Preserve useful contracts even when the cheapest independent check inspects source.
+configuration, compatibility, security, packaging, generated artifacts, or migrations.
+Judge their actual failure mode and consumer.
+Preserve useful contracts even when the cheapest independent check inspects source.
 Slowness, age, count, or resemblance to implementation alone does not justify removal.
 
 ## Keep evidence trustworthy
 
-Keep tested application behavior real. Substitute only dependencies outside the claimed boundary and
-state evidence limits.
+Keep tested application behavior real.
+Substitute only dependencies outside the claimed boundary and state evidence limits.
 A mocked service response does not prove that service's integration.
 Use isolated synthetic data, controlled nondeterminism, bounded synchronization, and cleanup after failures.
 Do not add retries or broad tolerances to conceal flaky assertions. Report initial failures and retry results.
 
-When a correct test fails, investigate the product, fixture, and environment separately. Do not delete the test,
-skip its assertions, or approve a new snapshot merely to obtain a passing run.
+When a correct test fails, investigate the product, fixture, and environment separately.
+Do not delete the test, skip its assertions, or approve a new snapshot merely to obtain a passing run.
 Use `verify` for source-linked execution evidence. Distinguish generated tests, inspected code, and checks actually run.
 Keep missing infrastructure, approved exclusions, and uncovered behavior separate from passing results.
 
-Use `test-audit` for explicit suite assessment or cleanup. Keep feature reviews within requested scope;
-test-quality observations do not authorize repository-wide audits.
+Use `test-audit` for explicit suite assessment or cleanup.
+Keep feature reviews within requested scope; test-quality observations do not authorize repository-wide audits.
