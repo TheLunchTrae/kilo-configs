@@ -123,6 +123,9 @@ installed versions first, because the skills note version-specific behavior.
 Before you write or substantially revise documentation, such as a README, guide, API docs, or docstrings, read
 `@agent-references/asd-ste100.md`. The repository's own documentation rules come first.
 
+When you write instructions for agents, such as a project's `AGENTS.md`, keep only what the code can't show, give each
+rule its reason, and write it as a plain sentence without all-caps emphasis.
+
 ## Evidence
 
 - The code is the source of truth. When docs, comments, or instruction files, including this one, disagree with it,
