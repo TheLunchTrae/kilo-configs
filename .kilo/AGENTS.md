@@ -114,7 +114,7 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
   the same order; change both together. Commands that Git or the user can undo run without approval, such as branch and
   tag deletion, which the reflog or a fetch restores. Do not add rules for commands that agents run only when the user
   asks, such as history rewrites, reflog expiry, or account logins, or for obfuscated forms that agents do not write.
-  Root `AGENTS.md` Shell Safety still tells agents not to run them without approval. Add an allow only to narrow an
+  Root `AGENTS.md` "Actions that can't be undone" still tells agents to ask first. Add an allow only to narrow an
   earlier ask. Do not restate the default. Prefer simple prefixes such as `git push *` over flag variants, and use a
   command boundary for short names: `rm *` must not match `rmdir`. Kilo's built-in shell rules come before the global
   rules, so the explicit default also overrides the built-in asks, as OpenCode's native default does. The
@@ -123,13 +123,11 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
   not reach them.
 - Remote changes ask: `git push`, Git global options before `push` such as `git -C <dir> push`, `gh` commands other than
   the allowed ones, `docker push`, and `terraform apply` and `destroy`. The push rule for global options also asks for
-  `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like `git push`. The allowed
-  `gh` commands are `--version` and `version`; `auth status`; `issue list`, `status`, and `view`; `label list`;
-  `pr checkout`, `checks`, `diff`, `list`, `status`, and `view`; `release download`, `list`, and `view`; `repo clone`
-  and `view`; `run download`, `list`, `view`, and `watch`; `search`; `workflow list` and `view`; and `api`.
-  `gh auth status` asks again with `-t` or `--show-token`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and
-  `--input`. The `-f` rule also matches `--field`, `--raw-field`, and `-f` inside a path such as
-  `contents/my-feature.md`. A `-X GET` read and a GraphQL query with `-f` also ask.
+  `git -C <dir> stash push`. `gh pr create` and `gh repo sync` can push, so `gh` writes ask like `git push`.
+  Read-only `gh` subcommands and `gh api` are allowed, as listed in `kilo.jsonc`. `gh auth status` asks again with `-t`
+  or `--show-token`. `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`. The `-f` rule also matches
+  `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`. A `-X GET` read and a GraphQL
+  query with `-f` also ask.
 - Local Git work runs without approval: commits, amends, rebases, merges, stashes, branch and tag changes, and
   worktrees. These Git rules ask because they discard uncommitted work: `git checkout` with `--`, with an argument that
   contains `.` or ends in `/`, or with `-f` or `--force` and its abbreviations; `git switch` with `-f`, `--force`,
@@ -143,16 +141,15 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
   `gh api` path also ask.
 - Deny `git reset --hard`, also after other arguments, `git clean`, forced worktree removal, `gh pr merge`, and
   `kubectl delete`.
-  Deny package publishing: `npm publish` and `npm unpublish` with their `npm pu` and `npm unp` abbreviations,
-  `pnpm publish`, `bun publish`, `yarn publish`, `yarn npm publish`, `cargo publish`, `cargo yank`, `dotnet nuget push`,
-  `dotnet nuget delete`, `twine upload`, also through `python -m` and `python3 -m`, `uv publish`, `poetry publish`,
-  `hatch publish`, `gem push`, `deno publish`, and `vsce publish`, also through `npx`, `pnpm`, `yarn`, and `bunx`.
+  Deny package publishing for each package manager's publish, unpublish, yank, and push commands, also through `npx`,
+  `pnpm`, `yarn`, `bunx`, and `python -m`. `kilo.jsonc` holds the list.
   Not matched: options before the subcommand, such as `npm --registry <url> publish`.
 - Shell edits and web requests, such as in-place `sed` and `awk`, `tee`, `touch`, `curl`, and `wget`, run without
   approval. They skip the `edit` rules and the comment guard. `tee`, `sed -i`, and redirections also skip the
-  external-directory check, so writes to dotfiles and other repositories rely on root `AGENTS.md` Shell Safety.
+  external-directory check, so writes to dotfiles and other repositories rely on root `AGENTS.md` "Actions that
+  can't be undone".
   Not matched: `curl` and `wget` requests that change remote services, such as `curl -X DELETE`, and downloads piped
-  into a shell. Root `AGENTS.md` Tool Selection prefers the native edit and web tools. Keep native tools available.
+  into a shell. Root `AGENTS.md` Tools prefers the native edit and web tools. Keep native tools available.
 - File deletion: `rm` without options runs without approval. Its exceptions ask for unquoted options after a space, in
   any position, and for `$` or backtick expansions. Outside the temporary folder, `rm -rf` and `rm -fr` are denied.
   `find` asks for `-delete` and for `-exec` or `-execdir` that runs `rm`, and `xargs` asks before it runs `rm`. The
@@ -188,18 +185,17 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
   outside it still ask. `kilo run --agent` replaces a subagent with the default agent, so the test starts subagents
   through the `task` tool. `tests/native-modes.native.ts` checks that read-only agents write there but not in the
   project. `tests/clean-policy.native.ts` checks the temporary-folder `rm` rules and the forms that bypass them.
-- Data loss outside Git asks: Docker prune commands, `docker volume rm` and `remove`, `docker compose down` and
-  `docker-compose down` with `-v` or `--volumes`, `dotnet ef database drop`, Doctrine `:drop` commands,
-  `prisma migrate reset`, `--force-reset`, `--accept-data-loss`, and `dropdb`. The Doctrine, Prisma, and option
-  rules match anywhere in a command, such as `php bin/console doctrine:database:drop`, and so also ask for quoted
+- Data loss outside Git asks: Docker prunes and volume removal, database drops and resets for the ORMs in use, and
+  options such as `--force-reset` and `--accept-data-loss`. The Doctrine, Prisma, and option rules match anywhere in a
+  command, such as `php bin/console doctrine:database:drop`, and so also ask for quoted
   text such as commit messages and search patterns. Not matched: Laravel `artisan migrate:fresh`, `migrate:reset`,
   and `db:wipe`, and `docker rm -v` and `docker compose rm -v`.
 - These rules target ordinary commands, not obfuscation or wrappers. Not matched: options before a Git subcommand
   other than `push`, `reset --hard`, and `clean`; wrappers such as `command`, `env`, `bash -c`, and `sh -c`; and
   quoted, escaped, and brace-expanded options. Interpreters such as `node`, `python`, and `npx` run any code.
   Other cloud, container, and database commands run without approval, such as `aws s3 rm`, `kubectl apply`, and
-  SQL that a database client runs. Root `AGENTS.md` Shell Safety lists the commands agents must not run without
-  specific approval, and its authorization rules cover commits, pushes, and other externally visible actions.
+  SQL that a database client runs. Root `AGENTS.md` "Actions that can't be undone" covers the rest, and its
+  Authorization section covers commits, pushes, and other externally visible actions.
   Agents run project scripts through the shell, so `shell.env` scrubbing covers them.
 - Keep permissions minimal. Allow by default and add an ask or deny only for what agents are likely to try during
   normal work and the user wants to limit. Set each global rule to what most agents need, and give the other agents
@@ -222,13 +218,12 @@ Tool Inspector 1.2 is built for Kilo 7.9.x. Keep its `tui.jsonc` range on one mi
   Verify transitive reachability and both routes without granting tools to make a check pass.
 - Skills are native `skills/<name>/SKILL.md` files with discoverable descriptions. Load stack guidance only for
   relevant work. Do not recreate language personas, automatic stage fan-out, or universal response envelopes.
-- Shared implementation and review guidance is written directly into each agent and skill body that uses it:
-  implementation guidance in `agents/code.md` and `skills/verification-tests/SKILL.md`, and reviewer standards,
-  review target, and review criteria in both reviewer agents and `skills/test-audit/SKILL.md`.
-  Keep these copies consistent when one changes.
+- The reviewer standards, review target, and severity and verdict sections are copied into both reviewer agents and
+  `skills/test-audit/SKILL.md`, because a skill can't rely on an agent prompt being loaded. When you change one copy,
+  change all three.
   Conditional references remain under the hidden `agent-references` reference in `references/agent/`.
   Keep a reference only for guidance that is read rarely. Guidance that every agent needs lives in root `AGENTS.md`,
-  such as Coding Standards. Guidance with one main consumer lives in that prompt, such as delegation and completion in
+  such as its Code section. Guidance with one main consumer lives in that prompt, such as delegation and completion in
   the primary agent. The `delivery` skill carries its own short copy of the completion checks.
   A procedure with a clear trigger and several consumers is a skill, such as `testing-standards`.
   Verify moved-file consumers during migrations; hidden visibility grants no permission.
@@ -348,7 +343,9 @@ Leave existing bookmark data untouched. Do not add workflow-stage tracking to th
 
 Read `@agent-references/asd-ste100.md`; apply repository rules first. Use LF, readable Markdown, and 120-character
 lines except indivisible URLs or literals. Preserve code, paths, identifiers, uncertainty, and requirement strength.
-Use two spaces for YAML indentation. Keep skill bodies concise without weakening safeguards.
+Use two spaces for YAML indentation. Write prompts, agents, skills, and commands by the root `AGENTS.md` "Writing
+instructions" rules: keep what the code and configuration can't show, give goals with reasons, use plain sentences
+without all-caps emphasis, and move rules that must hold into permissions, plugins, or tests.
 
 Before adapting third-party text, inspect the source and license. Required notices belong in `notices/` with covered
 files identified in the README. Keep the root license separate and include notices with standalone distributions.

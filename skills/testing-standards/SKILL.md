@@ -5,10 +5,9 @@ description: Use when planning, writing, reviewing, or removing tests, to decide
 
 # Testing standards
 
-Apply when planning, writing, reviewing, or removing tests. Follow project and language rules within assigned scope,
-permissions, and approved verification boundaries.
-When the user or project limits verification, read `@agent-references/verification-scope.md` first. Honor its
-separate limits on discovery, test generation, execution, and infrastructure changes throughout the work.
+A test is worth having when it would catch a plausible defect for the right reason. Project and language rules come
+first. When I or the project limit verification, read `@agent-references/verification-scope.md` first; it separates
+limits on discovery, test generation, execution, and infrastructure changes.
 
 ## Decide what evidence is needed
 
@@ -28,9 +27,6 @@ Do not require an end-to-end test for every small edit or an arbitrary coverage 
 Prefer public behavior and established interfaces. Do not expose private functions or add runtime flags solely to test
 incidental implementation details. Explicitly propose needed testability changes and preserve production contracts.
 Legitimate dependency boundaries and stable test identifiers are not inherently bad test seams.
-
-Honor approved exclusions and verification limits; report their effects in the coverage map and handoff.
-Do not invent checklist infrastructure work or report excluded checks as passing.
 
 ## Inspect the test's claim
 

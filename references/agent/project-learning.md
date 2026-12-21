@@ -13,7 +13,8 @@ or a reason to propose verification infrastructure. Preserve separately evidence
 2. Distinguish unclear requirements, missing or stale context, unavailable access, missing tools or coverage,
    and implementation or reasoning errors. State unknown causes explicitly.
 3. When evidence supports durable prevention, propose at most one targeted improvement to the project.
-   Prefer an existing test, lint rule, or interface contract over a long global prompt.
+   Prefer a test, lint rule, permission rule, plugin, or interface contract to a prompt line, because a prompt line is
+   still up to the model and can be lost after compaction. Don't add a rule that only corrects a one-off mistake.
    Reuse existing project documentation and tools when they address the cause.
 4. For a proposed change, identify a check that would verify the prevention.
    Distinguish proposed checks from observed results.

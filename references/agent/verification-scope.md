@@ -19,7 +19,7 @@ and authorized handoffs.
 Reuse them after agent switches or resumes without reconfirming applicable instructions or approvals.
 Revisit affected decisions only for changed requirements or material ambiguity in applying the boundary.
 
-Without an explicit limit, root `AGENTS.md` Verification Boundaries applies.
+Without an explicit limit, the root `AGENTS.md` Evidence section applies: verify in proportion to the change.
 
 ## Apply the boundary
 
