@@ -414,6 +414,9 @@ Current models follow plain instructions well, and heavy steering works against 
 - Keep what an agent can't learn from the code or the configuration,
   such as a host quirk, a preference that differs from good defaults, or the reason for a rule.
   Don't describe the folder structure or restate configuration rules.
+- Don't restate what a tool, reference, or harness message already tells the agent,
+  such as parameters, paths, or behavior.
+  Say when to use the tool, and add only the rules that this configuration adds.
 - Give the goal and the reason, not a step-by-step script. Put real multi-step procedures in a skill.
 - Write rules as plain sentences. All-caps emphasis such as IMPORTANT or MUST makes models apply a rule too widely.
 - If a rule must never be broken,

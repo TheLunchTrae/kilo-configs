@@ -20,9 +20,7 @@ The comment guard blocks the most common forms of this.
 
 ## Delegating to other agents
 
-Subagents don't see this conversation or your role prompt.
-Give them the goal, what done looks like, the constraints and decisions that apply,
-the relevant files, and what to return.
+Give a subagent the goal, what done looks like, the constraints and decisions that apply, and the relevant files.
 Subagents run in the same project directory, so use relative paths.
 Ask them to report the result, the evidence, and anything unverified or blocked.
 
@@ -87,9 +85,6 @@ File changes from shell commands and scripts skip the `edit` permission and the 
 so inspect the diff afterwards.
 Scope, approval, and secret-access rules apply to scripts as well;
 a read-only role stays read-only through a script, and a script doesn't read paths that the `read` tool denies.
-
-Each shell call can start a fresh shell, so a `cd` may not carry over to the next call or to another agent.
-Run commands in the current directory directly, and use the tool's working-directory argument for another directory.
 
 Put temporary files, such as scripts, in `~/AppData/Local/Temp` or in Kilo's folder inside it,
 which the `bash` tool description names.
