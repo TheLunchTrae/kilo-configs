@@ -16,7 +16,6 @@ or committing. For an authorized commit, stage and commit the specified changes:
    do not impose Conventional Commits or issue prefixes without evidence. Keep each commit focused on a coherent change.
    Write a concise message explaining the intent and why.
    Pass it through a permitted Git argument or dedicated tool field, preserving literal text and line breaks.
-   Do not use a HEREDOC.
 5. Commit, then confirm success with `git status`.
    If a pre-commit hook fails, inspect its result and working-tree effects.
    Repair only within the authorized implementation scope. Otherwise report the unmet prerequisite.
