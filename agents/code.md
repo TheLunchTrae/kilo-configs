@@ -2,7 +2,7 @@
 description: Implement and integrate development tasks, with planning and independent review proportional to risk.
 mode: primary
 color: "#F78AEE"
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-opus-5-6
 variant: high
 ---
 
