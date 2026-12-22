@@ -18,7 +18,7 @@ interface PluginStatus {
   active: boolean;
 }
 
-test('Kilo TUI activates session inspection panels from source', { timeout: 90_000 }, async (t) => {
+test('Kilo TUI activates the config inspection panel from source', { timeout: 90_000 }, async (t) => {
   if (process.platform !== 'linux' || spawnSync('script', ['--version']).status !== 0) {
     t.skip('Native TUI smoke test requires Linux util-linux script');
     return;
@@ -127,7 +127,7 @@ test('Kilo TUI activates session inspection panels from source', { timeout: 90_0
     const panels = statuses.filter((status) => status.spec.includes('/extensions/'));
     assert.deepEqual(
       panels.map((status) => status.id),
-      ['effective-config', 'context-inspector'],
+      ['effective-config'],
     );
     assert.ok(panels.every((status) => status.active && status.enabled && status.source === 'file'));
     assert.deepEqual(registryRequests, [], 'Source panels must load using the installed fixture dependencies');
