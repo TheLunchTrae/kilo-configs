@@ -2,7 +2,7 @@
 description: Independent read-only assessment of high-risk auth, secrets, data, migrations, or CI trust boundaries.
 mode: subagent
 color: "#F78AB7"
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-opus-5-6
 variant: high
 permission:
   edit:

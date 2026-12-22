@@ -2,7 +2,7 @@
   "$schema": "https://app.kilo.ai/config.json",
   "shell": "C:/Program Files/Git/bin/bash.exe",
   "disabled_providers": ["opencode"],
-  "model": "anthropic/claude-opus-5-5",
+  "model": "anthropic/claude-opus-5-6",
   "small_model": "anthropic/claude-haiku-5-5",
   "subagent_depth": 1,
   "web_search": true,
@@ -200,7 +200,7 @@
       }
     },
     "plan": {
-      "model": "anthropic/claude-opus-5-5",
+      "model": "anthropic/claude-opus-5-6",
       "variant": "high",
       "permission": {
         "task": {
@@ -218,7 +218,7 @@
       "disable": true
     },
     "general": {
-      "model": "anthropic/claude-sonnet-5-5",
+      "model": "anthropic/claude-sonnet-5-6",
       "variant": "medium",
       "color": "#8AF793",
       "permission": {
@@ -238,11 +238,11 @@
       }
     },
     "summary": {
-      "model": "anthropic/claude-sonnet-5-5",
+      "model": "anthropic/claude-sonnet-5-6",
       "variant": "medium"
     },
     "compaction": {
-      "model": "anthropic/claude-sonnet-5-5",
+      "model": "anthropic/claude-sonnet-5-6",
       "variant": "medium"
     },
     "title": {

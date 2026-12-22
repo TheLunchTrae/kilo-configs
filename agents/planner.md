@@ -2,7 +2,7 @@
 description: Optional read-only planning for complex, ambiguous, or risky work.
 mode: subagent
 color: "#CA8AF7"
-model: anthropic/claude-opus-5-5
+model: anthropic/claude-opus-5-6
 variant: high
 permission:
   edit:
