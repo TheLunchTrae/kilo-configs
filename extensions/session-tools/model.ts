@@ -36,11 +36,6 @@ function cleanOr(value: unknown, fallback: string): string {
   return text.length > 0 ? text : fallback;
 }
 
-function nonzero(value: number | undefined): boolean {
-  const number = value ?? 0;
-  return number !== 0 && !Number.isNaN(number);
-}
-
 export function ordered(entries: readonly Entry[]): Entry[] {
   return [...entries].sort((a, b) => {
     const difference = a.info.time.created - b.info.time.created;
@@ -55,71 +50,6 @@ export function lastAssistant(entries: readonly Entry[], agent?: string): Assist
       (info): info is AssistantMessage =>
         info.role === 'assistant' && (agent === undefined || agent === '' || info.agent === agent),
     );
-}
-
-export interface ContextRecord {
-  kind: 'file' | 'skill' | 'compaction';
-  label: string;
-  evidence: string;
-  messageID: string;
-}
-export function contextRecords(entries: readonly Entry[]): ContextRecord[] {
-  const result: ContextRecord[] = [];
-  for (const entry of ordered(entries)) {
-    for (const part of entry.parts) {
-      const source = { messageID: entry.info.id };
-      if (part.type === 'file') {
-        result.push({
-          ...source,
-          kind: 'file',
-          label: cleanOr(part.filename, 'Unnamed attachment'),
-          evidence: 'Attachment recorded in history',
-        });
-      }
-      if (part.type === 'compaction') {
-        result.push({
-          ...source,
-          kind: 'compaction',
-          label: part.auto ? 'Automatic compaction requested' : 'Manual compaction requested',
-          evidence: 'Request recorded; history presence does not prove current prompt inclusion',
-        });
-      }
-      if (entry.info.role === 'assistant' && entry.info.summary === true && part.type === 'text') {
-        if (!result.some((item) => item.kind === 'compaction' && item.messageID === entry.info.id)) {
-          result.push({
-            ...source,
-            kind: 'compaction',
-            label: 'Summary recorded',
-            evidence: nonzero(entry.info.time.completed)
-              ? 'Summary response completed'
-              : 'Summary response in progress',
-          });
-        }
-      }
-      if (part.type !== 'tool' || part.state.status !== 'completed') {
-        continue;
-      }
-      if (part.tool === 'read') {
-        result.push({
-          ...source,
-          kind: 'file',
-          label: cleanOr(part.state.input.filePath ?? part.state.input.path, 'Read target unavailable'),
-          evidence: nonzero(part.state.time.compacted)
-            ? 'Read completed; tool output later compacted'
-            : 'Read tool completed',
-        });
-      }
-      if (part.tool === 'skill') {
-        result.push({
-          ...source,
-          kind: 'skill',
-          label: cleanOr(part.state.input.name, 'Skill name unavailable'),
-          evidence: 'Skill tool completed',
-        });
-      }
-    }
-  }
-  return result;
 }
 
 export interface Fact {

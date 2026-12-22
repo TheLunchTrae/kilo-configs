@@ -7,7 +7,6 @@ export type Action = TuiDialogSelectOption<string> & { run?: () => void | Promis
 export interface Snapshot {
   session: Session;
   entries: Entry[];
-  limited: boolean;
 }
 
 export function currentSession(api: TuiPluginApi): string {
@@ -30,7 +29,7 @@ export async function snapshot(api: TuiPluginApi, sessionID: string, signal = ap
   if (requestFailed || !hasResponseData(session.data) || !hasResponseData(messages.data)) {
     throw new PanelError('Could not read this session. It may have been deleted or the server is unavailable.');
   }
-  return { session: session.data, entries: messages.data, limited: messages.data.length >= historyLimit };
+  return { session: session.data, entries: messages.data };
 }
 
 export function ui(api: TuiPluginApi) {
@@ -153,8 +152,4 @@ export function ui(api: TuiPluginApi) {
     });
   };
   return { run, menu, alert, value, prompt, command, navigation };
-}
-
-export function historyNote(value: Snapshot): string {
-  return value.limited ? `Recent ${historyLimit} messages; older evidence is not loaded.` : 'Loaded session history.';
 }

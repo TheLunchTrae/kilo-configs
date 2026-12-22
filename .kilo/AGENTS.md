@@ -87,7 +87,7 @@ Keep its `tui.jsonc` range on one minor and update it with the Kilo pin.
 - Local server plugins use Kilo's published plugin API.
   Use the pinned `@kilocode/plugin` and `@kilocode/sdk` packages for local server and TUI integrations.
   Keep helper modules and auto-discovery placement intact.
-- Config/context panels use shared TUI APIs, but source compatibility does not verify interactive rendering.
+- The config panel uses shared TUI APIs, but source compatibility does not verify interactive rendering.
   Kilo and this workspace use different OpenTUI versions.
   Verify source activation on Kilo and report rendering checks separately.
   Npm-installed plugin behavior is outside this repository's test scope.
@@ -400,10 +400,10 @@ Shared logic lives in `extensions/plugin-cache/`
 because the loader calls every function export of a `plugins/` file as a plugin.
 The implementation matches the opencode-configs copy except for the cache path and product names.
 
-Session tools live in `extensions/session-tools/` with shared UI helpers outside auto-discovered plugin directories.
-Their TUI-only entrypoints are registered in `tui.jsonc` and stay outside server plugin auto-discovery.
-Keep config/context views read-only and preserve evidence limits. Session Bookmarks is retired.
-Leave existing bookmark data untouched. Do not add workflow-stage tracking to these panels.
+The config panel lives in `extensions/session-tools/` with shared UI helpers outside auto-discovered plugin directories.
+Its TUI-only entrypoint is registered in `tui.jsonc` and stays outside server plugin auto-discovery.
+Keep the config view read-only and preserve evidence limits. Session Bookmarks is retired.
+Leave existing bookmark data untouched. Do not add workflow-stage tracking to this panel.
 
 ## Writing prompts
 

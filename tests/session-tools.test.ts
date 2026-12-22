@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Agent, Config, Session } from '@kilocode/sdk/v2';
 import type { TuiPluginApi } from '@kilocode/plugin/tui';
-import { type Entry, clean, configFacts, contextRecords, lastAssistant } from '../extensions/session-tools/model.ts';
+import { type Entry, clean, configFacts, lastAssistant } from '../extensions/session-tools/model.ts';
 import configPlugin from '../extensions/session-tools/config.ts';
-import contextPlugin from '../extensions/session-tools/context.ts';
 const session = (id = 'session-a', parentID?: string): Session => ({
   id,
   parentID,
@@ -34,41 +33,6 @@ const entry = (time: number, parts: unknown[] = [], info: Record<string, unknown
     },
     parts,
   }) as Entry;
-
-test('context records require actual attachments and completed tool evidence', () => {
-  const records = contextRecords([
-    entry(1, [
-      { type: 'file', filename: 'input.ts', url: 'file:///input.ts' },
-      {
-        type: 'tool',
-        tool: 'read',
-        state: { status: 'completed', input: { filePath: 'read.ts' }, time: { compacted: 2 } },
-      },
-      { type: 'tool', tool: 'read', state: { status: 'error', input: { filePath: 'failed.ts' } } },
-      { type: 'tool', tool: 'skill', state: { status: 'completed', input: { name: 'checkpoint' }, time: {} } },
-      { type: 'tool', tool: 'skill', state: { status: 'pending', input: { name: 'not-loaded' } } },
-      { type: 'compaction', auto: true },
-    ]),
-    entry(
-      3,
-      [
-        { type: 'text', text: 'Summary' },
-        { type: 'text', text: 'More summary' },
-      ],
-      { summary: true },
-    ),
-  ]);
-  assert.deepEqual(
-    records.filter((item) => item.kind === 'file').map((item) => item.label),
-    ['input.ts', 'read.ts'],
-  );
-  assert.deepEqual(
-    records.filter((item) => item.kind === 'skill').map((item) => item.label),
-    ['checkpoint'],
-  );
-  assert.equal(records.filter((item) => item.kind === 'compaction' && item.messageID === 'message-3').length, 1);
-  assert.match(records.find((item) => item.label === 'Automatic compaction requested')!.evidence, /Request recorded/);
-});
 
 test('config inspection separates global, merged, agent, and observed settings without exposing secrets', () => {
   const agent = {
@@ -136,7 +100,7 @@ test('metadata sanitizer strips terminal controls and enforces the length limit'
   assert.equal(clean('hello\nworld', 7), 'hello\nw');
 });
 
-test('config and context register commands and open mocked menus with completed-request usage', async () => {
+test('the config panel registers its command and opens a mocked agent menu', async () => {
   const commands = new Map<string, () => Promise<void>>();
   const storedBookmarks = { version: 1, bookmarks: [{ id: 'saved', note: 'Retained note' }] };
   const saved = structuredClone(storedBookmarks);
@@ -145,7 +109,7 @@ test('config and context register commands and open mocked menus with completed-
     kv: {
       ready: true,
       get: () => storedBookmarks,
-      set: () => assert.fail('Inspection panels must not write stored data'),
+      set: () => assert.fail('The inspection panel must not write stored data'),
     },
     lifecycle: { signal: new AbortController().signal },
     route: { current: { name: 'session', params: { sessionID: 'session-a' } } },
@@ -168,27 +132,14 @@ test('config and context register commands and open mocked menus with completed-
       global: { config: { get: async () => ({ data: { model: 'fixture/global' } }) } },
       session: {
         get: async () => ({ data: session() }),
-        messages: async () => ({
-          data: [
-            entry(1),
-            entry(2, [], {
-              time: { created: 2 },
-              tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-            }),
-          ],
-        }),
+        messages: async () => ({ data: [entry(1)] }),
       },
     },
   } as unknown as TuiPluginApi;
   await configPlugin.tui(api);
-  await contextPlugin.tui(api);
-  assert.deepEqual([...commands.keys()].sort(), ['context-inspector.open', 'effective-config.open']);
+  assert.deepEqual([...commands.keys()], ['effective-config.open']);
   await commands.get('effective-config.open')!();
   assert.equal(shown?.title, 'Effective config: agent');
   assert.equal(shown.options[0]?.title, 'lead');
-  await commands.get('context-inspector.open')!();
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The command can replace the captured dialog.
-  assert.equal(shown?.title, 'Context inspector');
-  assert.match(shown.options[0]?.description ?? '', /10 input/);
   assert.deepEqual(storedBookmarks, saved);
 });
