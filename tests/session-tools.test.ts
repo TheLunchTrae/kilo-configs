@@ -109,7 +109,7 @@ test('the config panel registers its command and opens a mocked agent menu', asy
     kv: {
       ready: true,
       get: () => storedBookmarks,
-      set: () => assert.fail('Inspection panels must not write stored data'),
+      set: () => assert.fail('The inspection panel must not write stored data'),
     },
     lifecycle: { signal: new AbortController().signal },
     route: { current: { name: 'session', params: { sessionID: 'session-a' } } },
@@ -132,15 +132,7 @@ test('the config panel registers its command and opens a mocked agent menu', asy
       global: { config: { get: async () => ({ data: { model: 'fixture/global' } }) } },
       session: {
         get: async () => ({ data: session() }),
-        messages: async () => ({
-          data: [
-            entry(1),
-            entry(2, [], {
-              time: { created: 2 },
-              tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
-            }),
-          ],
-        }),
+        messages: async () => ({ data: [entry(1)] }),
       },
     },
   } as unknown as TuiPluginApi;

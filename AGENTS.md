@@ -112,9 +112,9 @@ Project, language, and framework conventions come first. Where they are silent:
 - Use descriptive names, as long as clarity needs. Avoid acronyms that a reader wouldn't recognize at once.
   Keep the project's terminology.
 - Prefer code without comments. Let names and structure carry the meaning,
-  and rename or restructure before you add a comment that explains.
+  and rename or restructure before you add an explanatory comment.
   Comment only the non-obvious why that the code can't show: a rationale, a constraint, or a workaround.
-  Don't describe what the code does or repeat a signature in a docstring.
+  Don't narrate what the code does, and don't write a docstring that only repeats the signature.
   Keep license notices, required directives, and existing comments that still help.
 - Handle an error where the code can recover, translate it, or add context; otherwise let it propagate.
   Don't swallow failures or log the same error at every layer. Keep internal details out of user-facing errors and logs.
