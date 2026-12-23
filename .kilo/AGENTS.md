@@ -443,9 +443,10 @@ Each line tells the model who wrote it, and only the user's lines can request so
 - Earlier actions of the agent are shortened, and only the last 60 are shown.
   Long commands and texts of the agent and of programs keep their start and end,
   because a push often follows a long commit message in the same command.
-  Above the size limit, the oldest actions and texts of the agent and of programs are left out, except the last 10.
-  Those can show that the action was already done.
+  Above the size limit, the oldest actions and texts of the agent are left out, and the oldest synthetic text.
+  The last 10 lines of the agent stay, because they can show that the action was already done.
   Do not shorten or leave out what the user said: a cut could remove an instruction not to act.
+  That includes a message with an agent's prompt in it, because the agent can copy the user's words.
   When the rest is still above the limit, the action asks.
 - The `permission.replied` event adds the user's replies to permission prompts,
   and the error of the rejected call holds their comment.

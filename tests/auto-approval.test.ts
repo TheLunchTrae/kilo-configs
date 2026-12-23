@@ -462,14 +462,18 @@ describe('auto-approval plugin', () => {
     assert.deepEqual(event, { event: `${missing} earlier lines of the agent and of programs are not shown` });
   });
 
-  it('leaves out old reports of programs before the prompt gets too long', async () => {
+  it('leaves out old reports of programs, but never a message that an agent copied', async () => {
     const session = await startConversation();
     await session.say('commit/push');
+    const text = 'Fix the lexer. Do not push it.';
+    await session.say(text);
+    await session.did('agent_manager', { tasks: [{ prompt: 'Fix the lexer.' }] });
     for (let count = 0; count < 160; count++) {
-      const text = `Report ${String(count)} ${'x'.repeat(1000)}`;
-      session.store('user', [{ type: 'text', text, synthetic: true }]);
+      const report = `Report ${String(count)} ${'x'.repeat(1000)}`;
+      session.store('user', [{ type: 'text', text: report, synthetic: true }]);
     }
     assert.equal(await session.act(push), true);
+    assert.ok(linesOf(session.requests[0].prompt).some((line) => line.text === text));
   });
 
   it('asks rather than leaving out the latest actions of the agent', async () => {
@@ -477,6 +481,9 @@ describe('auto-approval plugin', () => {
     await session.say(`Deploy once. ${'x'.repeat(144_000)}`);
     for (let count = 0; count < 10; count++) {
       await session.did('bash', { command: `./deploy.sh ${'x'.repeat(1000)}` });
+    }
+    for (let count = 0; count < 10; count++) {
+      session.store('user', [{ type: 'text', text: 'Report', synthetic: true }]);
     }
     assert.equal(await session.act({ args: { command: './deploy.sh' } }), false);
     assert.equal(session.requests.length, 0);
