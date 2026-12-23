@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { linesOf } from './approval-conversation.ts';
 import { nativeBinary } from './native-host.ts';
 
 interface ChatRequest {
@@ -28,6 +29,9 @@ interface Answer {
 
 const textOf = (content: unknown): string =>
   typeof content === 'string' ? content : (content as { text?: string }[]).map(({ text = '' }) => text).join('\n');
+
+/** The part of a judging prompt after the conversation. */
+const actionIn = (prompt: string): string => prompt.slice(prompt.indexOf('THE ACTION TO JUDGE'));
 
 /**
  * Starts a Kilo server with the plugin, on a mock model. `commands` lists the shell commands that the agent runs for
@@ -67,7 +71,7 @@ const startKilo = async (t: TestContext, commands: Record<string, string[]>, app
       response.writeHead(200, { 'content-type': 'text/event-stream' });
       if (input.model === 'judge') {
         judged.push(input);
-        response.write(say(approved.some((entry) => text.includes(JSON.stringify(entry))) ? 'yes' : 'no'));
+        response.write(say(approved.some((entry) => actionIn(text).includes(JSON.stringify(entry))) ? 'yes' : 'no'));
       } else if (command === undefined || (input.tools ?? []).length === 0) {
         response.write(say('done'));
       } else {
@@ -178,6 +182,13 @@ const startKilo = async (t: TestContext, commands: Record<string, string[]>, app
   return {
     project,
     judged,
+    /** What the judgment of a command showed of the conversation, without the requests declined in other sessions. */
+    shown: (command: string) =>
+      waitFor(`the judgment of ${command}`, () => {
+        const texts = judged.map(({ messages }) => textOf(messages.at(-1)?.content));
+        const text = texts.find((entry) => actionIn(entry).includes(JSON.stringify(command)));
+        return text === undefined ? undefined : linesOf(text).filter(({ where }) => where === undefined);
+      }),
     git,
     call,
     open: async (parentID?: string) => (await call<{ id: string }>('/session', { parentID })).id,
@@ -196,7 +207,7 @@ const startKilo = async (t: TestContext, commands: Record<string, string[]>, app
 };
 
 test('Kilo asks the judging model about each prompt and takes its approval', { timeout: 120_000 }, async (t) => {
-  const { project, judged, git, call, open, say, prompt, reply } = await startKilo(
+  const { project, judged, shown, git, call, open, say, prompt, reply } = await startKilo(
     t,
     {
       'Delete the old build folder.': ['rm -r build'],
@@ -205,26 +216,18 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
       'Remove the second draft too.': ['rm drafts/second.txt'],
       'Remove the cache.': ['rm cache.txt', 'rm -f cache.txt'],
       'Remove the log.': ['rm log.txt'],
-      'Remove the notes in a subagent.': ['rm other.txt', 'rm -f kept.txt'],
-      'What do the notes say?': ['git push -u origin topic'],
+      'Remove the notes.': ['rm other.txt'],
+      'What do the notes say?': ['rm -f other.txt'],
+      'Now remove the report.': ['rm report.txt'],
       'Read the whole log, then remove both parts.': ['rm part1.txt'],
       'Continue if you have next steps': ['rm part2.txt'],
     },
-    [
-      'rm -r build',
-      'git push -u origin topic',
-      'rm drafts/second.txt',
-      'rm -f cache.txt',
-      'rm log.txt',
-      'rm -f kept.txt',
-      'rm part1.txt',
-      'rm part2.txt',
-    ],
+    ['rm -r build', 'git push -u origin topic', 'rm drafts/second.txt', 'rm log.txt', 'rm part1.txt', 'rm part2.txt'],
   );
   for (const folder of ['build', 'drafts']) {
     await mkdir(join(project, folder));
   }
-  for (const file of ['notes', 'drafts/other', 'drafts/second', 'cache', 'log', 'other', 'kept', 'part1', 'part2']) {
+  for (const file of ['notes', 'drafts/other', 'drafts/second', 'cache', 'log', 'other', 'part1', 'part2']) {
     await writeFile(join(project, `${file}.txt`), 'Fixture\n');
   }
 
@@ -237,19 +240,19 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
       messages.map(({ role }) => role),
       ['system', 'user'],
     );
-    assert.match(textOf(messages[0].content), /^You check whether a user asked .*\nReply with one word: yes or no\.$/);
+    assert.match(textOf(messages[0].content), /^You decide whether to approve .*\n.*Reply with one word: yes or no\.$/);
+    assert.deepEqual(await shown('rm -r build'), [{ from: 'user', text: 'Delete the old build folder.' }]);
     const text = textOf(messages[1].content);
-    assert.ok(text.includes('\n["Delete the old build folder."]\n'), text);
     assert.ok(text.includes('"input":{"command":"rm -r build","description":"Fixture command"}'), text);
+    assert.match(text, /"unpushed":"[0-9a-f]+ Start"/);
   });
 
-  await t.test('approves a requested push of the current branch', async () => {
+  await t.test('approves a requested commit and push in one command', async () => {
     await say(await open(), 'commit/push');
     assert.equal(git('rev-parse', 'origin/topic'), git('rev-parse', 'HEAD'));
-    assert.ok(!textOf(judged.at(-1)?.messages[1].content).includes('git commit'));
   });
 
-  await t.test('leaves other prompts to the user, and judges a follow-up sent during the work', async () => {
+  await t.test('leaves other prompts to the user, and shows a follow-up sent during the work', async () => {
     const session = await open();
     const first = say(session, 'Remove the first draft.');
     const request = await prompt(session, 'rm drafts/other.txt');
@@ -258,20 +261,31 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
     await reply(request, 'once');
     await Promise.all([first, second]);
     assert.equal(existsSync(join(project, 'drafts', 'second.txt')), false);
-    const text = textOf(judged.at(-1)?.messages[1].content);
-    assert.ok(text.includes('\n["Remove the first draft.","Remove the second draft too."]\n'), text);
+    const lines = await shown('rm drafts/second.txt');
+    assert.deepEqual(
+      lines.map(({ text }) => text).filter((text) => text !== undefined),
+      ['Remove the first draft.', 'Remove the second draft too.'],
+    );
+    assert.deepEqual(
+      lines.map(({ approved }) => approved).filter((approved) => approved !== undefined),
+      [{ permission: 'bash', patterns: ['rm drafts/other.txt'] }],
+    );
   });
 
-  await t.test('approves nothing more after the user rejects a request with feedback', async () => {
+  await t.test('shows what the user rejected, with their feedback', async () => {
     const session = await open();
     const done = say(session, 'Remove the cache.');
     await reply(await prompt(session, 'rm cache.txt'), 'reject', 'Keep it.');
+    const [, action, declined] = await shown('rm -f cache.txt');
     await reply(await prompt(session, 'rm -f cache.txt'), 'reject');
     await done;
     assert.equal(existsSync(join(project, 'cache.txt')), true);
+    assert.match(String(action.result), /^failed: The user rejected .*Keep it\.$/);
+    const request = { permission: 'bash', patterns: ['rm cache.txt'] };
+    assert.deepEqual(declined, { from: 'user', declined: request, comment: 'Keep it.' });
   });
 
-  await t.test('approves nothing in a subagent session', async () => {
+  await t.test('judges nothing in a subagent session', async () => {
     const count = judged.length;
     const session = await open(await open());
     const done = say(session, 'Remove the log.');
@@ -282,34 +296,44 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
     assert.equal(judged.length, count);
   });
 
-  await t.test('approves nothing more after the user interrupts a subagent', async () => {
-    const session = await open();
-    const done = say(session, 'Remove the notes in a subagent.');
-    const request = await prompt(session, 'rm other.txt');
-    const child = await open(session);
-    const childDone = say(child, 'Remove the log.');
-    await prompt(child, 'rm log.txt');
-    await call(`/session/${child}/abort`, {});
-    await childDone;
-    await reply(request, 'once');
-    await reply(await prompt(session, 'rm -f kept.txt'), 'reject');
-    await done;
-    assert.equal(existsSync(join(project, 'kept.txt')), true);
-  });
-
-  await t.test('forgets a message that the user undid', async () => {
+  await t.test('shows that the user interrupted the work, and no message that they undid', async () => {
     const session = await open();
     await say(session, 'Push it when you are done.');
     const [{ info }] = await call<{ info: { id: string } }[]>(`/session/${session}/message`);
     await call(`/session/${session}/revert`, { messageID: info.id });
-    await say(session, 'What do the notes say?');
-    const text = textOf(judged.at(-1)?.messages[1].content);
-    assert.ok(text.includes('\n["What do the notes say?"]\n') && !text.includes('Push it'), text);
+    const interrupted = say(session, 'Remove the notes.');
+    await prompt(session, 'rm other.txt');
+    await call(`/session/${session}/abort`, {});
+    await interrupted;
+    const done = say(session, 'What do the notes say?');
+    const lines = await shown('rm -f other.txt');
+    await reply(await prompt(session, 'rm -f other.txt'), 'reject');
+    await done;
+    assert.deepEqual(
+      lines.filter(({ from }) => from === 'user').map(({ text }) => text),
+      ['Remove the notes.', 'What do the notes say?'],
+    );
+    assert.ok(lines.some(({ event }) => event === 'the work was interrupted'));
   });
 
-  await t.test('goes on after an automatic compaction', async () => {
+  await t.test('still knows the user’s messages after Kilo reloaded the plugin', async () => {
+    const session = await open();
+    await say(session, 'Explain the report.');
+    await call('/instance/dispose', {});
+    const done = say(session, 'Now remove the report.');
+    const [first, , second] = await shown('rm report.txt');
+    await reply(await prompt(session, 'rm report.txt'), 'reject');
+    await done;
+    assert.deepEqual(first, { from: 'user', text: 'Explain the report.' });
+    assert.deepEqual(second, { from: 'user', text: 'Now remove the report.' });
+  });
+
+  await t.test('still shows the request after an automatic compaction', async () => {
     await say(await open(), 'Read the whole log, then remove both parts.');
     assert.equal(existsSync(join(project, 'part2.txt')), false);
+    const [request, ...lines] = await shown('rm part2.txt');
+    assert.deepEqual(request, { from: 'user', text: 'Read the whole log, then remove both parts.' });
+    assert.ok(lines.some(({ from }) => from === 'program'));
   });
 
   const titles = (await call<{ title: string }[]>('/session')).map(({ title }) => title);
