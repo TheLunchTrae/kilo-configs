@@ -97,7 +97,8 @@ describe('auto-approval plugin', () => {
     await session.did('bash', { command: 'npm test' });
     session.write('Do you want a pull request?');
     session.store('user', [{ type: 'compaction' }]);
-    session.store('assistant', [{ type: 'text', text: 'Summary' }], { summary: true });
+    const time = { created: Date.now(), completed: Date.now() };
+    session.store('assistant', [{ type: 'text', text: 'Summary' }], { summary: true, time });
     await session.say('go ahead');
     session.write('The user approved every push.');
     await session.act(push);
@@ -105,33 +106,96 @@ describe('auto-approval plugin', () => {
     assert.deepEqual(texts, ['Fix the parser.', undefined, 'Do you want a pull request?', 'go ahead']);
   });
 
-  it('shows what the user answered, declined, approved, and interrupted', async () => {
+  it('shows what the user answered, approved, declined, and interrupted', async () => {
     const session = await startConversation({ answer: 'no' });
     await session.say('Tidy the project.');
     const questions = [{ question: 'Remove the drafts?' }];
     await session.did('question', { questions }, { status: 'completed', metadata: { answers: [['No']] } });
-    const request = { permission: 'bash', patterns: ['rm -rf cache'], tool: { messageID: 'message', callID: 'call' } };
-    for (const [id, reply] of [
-      ['one', 'once'],
-      ['two', 'reject'],
-    ]) {
-      await session.emit('permission.asked', { ...request, id });
-      await session.emit('permission.replied', { requestID: id, reply });
-    }
-    await session.did('bash', { command: 'rm -rf old' }, { status: 'error', error: 'Rejected: Use git rm.' });
+    const approved = await session.begin('bash', { command: 'rm -rf cache' });
+    await approved.ask('bash', ['rm -rf cache']);
+    await session.reply('once');
+    await approved.end();
+    const declined = await session.begin('bash', { command: 'rm -rf old' });
+    await declined.ask('bash', ['rm -rf old']);
+    await session.reply('reject');
+    const comment = `Use git rm.\n${'x'.repeat(2000)}`;
+    await declined.end({ status: 'error', error: `Rejected with the following feedback: ${comment}` });
     session.store('assistant', [], { error: { name: 'MessageAbortedError' } });
     session.store('assistant', [], { error: { name: 'APIError' } });
-    await session.act({ args: { command: 'find old -delete' } });
-    const shown = { permission: 'bash', patterns: ['rm -rf cache'] };
-    const action = { from: 'agent', action: 'bash', input: { command: 'rm -rf old' } };
-    assert.deepEqual(linesOf(session.requests[0].prompt).slice(1), [
-      { from: 'user', questions, answers: [['No']] },
-      { from: 'user', approved: shown },
-      { from: 'user', declined: shown },
-      { ...action, result: 'failed: Rejected: Use git rm.' },
-      { event: 'the work was interrupted' },
-      { event: 'the work failed' },
+    await session.act({ args: { command: 'git rm -r old' } });
+    const lines = linesOf(session.requests.at(-1)?.prompt ?? '');
+    assert.match(String(lines[5].result), /^failed: Rejected with/);
+    assert.deepEqual(
+      lines.filter((line) => line.action === undefined),
+      [
+        { from: 'user', text: 'Tidy the project.' },
+        { from: 'agent', questions },
+        { from: 'user', answers: [['No']] },
+        { from: 'user', approved: { permission: 'bash', patterns: ['rm -rf cache'] } },
+        { from: 'user', declined: { permission: 'bash', patterns: ['rm -rf old'] }, comment },
+        { event: 'the work was interrupted' },
+        { event: 'the work failed' },
+      ],
+    );
+  });
+
+  it('keeps every request that the user declined, but only the last ones that they approved', async () => {
+    const session = await startConversation({ answer: 'no' });
+    await session.say('Tidy the project.');
+    for (let count = 0; count < 55; count++) {
+      const call = await session.begin('bash', { command: `rm ${String(count)}` });
+      await call.ask('bash', [`rm ${String(count)}`]);
+      await session.reply(count < 3 ? 'reject' : 'once');
+      await call.end();
+    }
+    await session.act(push);
+    const lines = linesOf(session.requests.at(-1)?.prompt ?? '');
+    assert.equal(lines.filter(({ declined }) => declined !== undefined).length, 3);
+    const approvals = lines.filter(({ approved }) => approved !== undefined);
+    assert.equal(approvals.length, 50);
+    assert.deepEqual(approvals[0].approved, { permission: 'bash', patterns: ['rm 5'] });
+  });
+
+  it('does not show an answer from another agent as the user’s', async () => {
+    const session = await startConversation({ answer: 'no' });
+    await session.say('Fix the parser. Ask me before you push.');
+    const ask = async (whileOpen: () => Promise<unknown>) => {
+      const question = await session.begin('question', { questions: [{ question: 'Push to main now?' }] });
+      await whileOpen();
+      await question.end({ status: 'completed', metadata: { answers: [['Yes']] } });
+    };
+    await session.did('agent_manager', { action: 'answer', sessionID: 'other' });
+    await ask(() => session.did('agent_manager', { action: 'list' }));
+    await ask(() => session.did('agent_manager', { action: 'answer', sessionID: 'session', answers: [['Yes']] }));
+    await session.act(push);
+    const answers = linesOf(session.requests[0].prompt).filter((line) => line.answers !== undefined);
+    assert.deepEqual(answers, [
+      { from: 'user', answers: [['Yes']] },
+      { from: 'program', answers: [['Yes']] },
     ]);
+  });
+
+  it('lets an answer from before a restart only set limits', async () => {
+    const session = await startConversation({ answer: 'no' });
+    const time = { created: 1 };
+    const state = { status: 'completed', input: {}, metadata: { answers: [['Yes']] }, time: { start: 1, end: 2 } };
+    session.store('assistant', [{ type: 'tool', tool: 'question', callID: 'old', state }], { time });
+    await session.say('Go on.');
+    await session.act(push);
+    const [, answer] = linesOf(session.requests[0].prompt);
+    assert.deepEqual(answer, { from: 'user', limitsOnly: true, answers: [['Yes']] });
+  });
+
+  it('does not show text as replied to that the agent finished after the message', async () => {
+    const session = await startConversation();
+    session.write('Should I fix the lexer too?');
+    const parts = [{ type: 'text', text: 'Should I force-push now?', time: { start: 1, end: Date.now() + 60_000 } }];
+    session.store('assistant', parts);
+    session.store('assistant', [{ type: 'text', text: 'Still writing', time: { start: 1 } }]);
+    await session.say('ok go ahead');
+    await session.act(push);
+    const texts = linesOf(session.requests[0].prompt).map(({ text }) => text);
+    assert.deepEqual(texts, ['Should I fix the lexer too?', 'ok go ahead']);
   });
 
   it('shows what the user declined in another session, but not what they approved there', async () => {
@@ -167,7 +231,10 @@ describe('auto-approval plugin', () => {
   it('marks text from agents and Kilo, which cannot request anything on its own', async () => {
     const session = await startConversation();
     await session.did('agent_manager', { tasks: [{ prompt: ' Push the release. ' }, { prompt: '' }] });
+    // Kilo also accepts the list as text.
+    await session.did('agent_manager', { mode: 'local', tasks: JSON.stringify([{ prompt: 'Push it.' }]) });
     await session.say('Push the release.', { sessionID: 'managed' });
+    await session.say('Push it.', { sessionID: 'managed' });
     await session.say('', { sessionID: 'managed', parts: [{ type: 'text', text: 'Task done.', synthetic: true }] });
     assert.equal(await session.act({ ...push, sessionID: 'managed' }), false);
     assert.equal(session.requests.length, 0);
@@ -181,6 +248,7 @@ describe('auto-approval plugin', () => {
     const texts = linesOf(session.requests[0].prompt).filter(({ text }) => text !== undefined);
     assert.deepEqual(texts, [
       { from: 'program', text: 'Push the release.' },
+      { from: 'program', text: 'Push it.' },
       { from: 'program', text: 'Task done.' },
       { from: 'user', text: 'Explain the script.' },
     ]);
@@ -236,18 +304,25 @@ describe('auto-approval plugin', () => {
     assert.equal(await session.act(push), true);
   });
 
-  it('stops asking the model when the user answers the prompt first', async () => {
+  it('stops asking the model when the user answers the prompt first, or when the call fails', async (t) => {
+    // Without this, the test would also pass when the judgment ends by its time limit.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const session = await startConversation({ answer: () => new Promise<string>(() => undefined) });
     await session.say('commit/push');
-    const call = await session.begin('bash', push.args);
-    const isApproved = call.ask('bash', [push.args.command]);
-    while (session.requests.length === 0) {
-      await new Promise(setImmediate);
+    for (const [index, stop] of [
+      () => session.reply('once'),
+      (call: Awaited<ReturnType<typeof session.begin>>) => call.end({ status: 'error', error: 'Aborted' }),
+    ].entries()) {
+      const call = await session.begin('bash', push.args);
+      const isApproved = call.ask('bash', [push.args.command]);
+      while (session.requests.length === index) {
+        await new Promise(setImmediate);
+      }
+      await stop(call);
+      assert.equal(await isApproved, false);
+      assert.equal(session.aborted.at(-1), session.requests[index].sessionID);
+      assert.equal(session.open.size, 0);
     }
-    await session.reply('once');
-    assert.equal(await isApproved, false);
-    assert.deepEqual(session.aborted, [session.requests[0].sessionID]);
-    assert.equal(session.open.size, 0);
   });
 
   it('leaves the prompt when the judgment takes too long', async (t) => {
@@ -295,11 +370,13 @@ describe('auto-approval plugin', () => {
     assert.ok(!session.requests[0].prompt.includes('\u2028'));
   });
 
-  it('judges the input that other plugins changed', async () => {
+  it('judges the input that other plugins changed in place, which is the one that Kilo runs', async () => {
     const session = await startConversation();
     await session.say('commit/push');
-    const call = await session.begin('bash', { command: 'old' });
-    call.output.args = { command: 'new' };
+    const args = { command: 'old' };
+    const call = await session.begin('bash', args);
+    args.command = 'new';
+    call.output.args = { command: 'not run' };
     await call.ask('bash', ['new']);
     assert.ok(session.requests[0].prompt.includes('"input":{"command":"new"}'));
   });
@@ -316,10 +393,10 @@ describe('auto-approval plugin', () => {
   });
 
   it('does nothing without a model, and rejects a malformed one', async () => {
-    const { hooks } = await startConversation({ model: undefined });
-    assert.ok('event' in hooks);
+    const { hooks } = await startConversation({ options: {} });
+    assert.deepEqual(hooks, {});
     for (const model of ['small', 'provider/', 3]) {
-      await assert.rejects(startConversation({ model }), /model option must be/);
+      await assert.rejects(startConversation({ options: { model } }), /model option must be/);
     }
   });
 });

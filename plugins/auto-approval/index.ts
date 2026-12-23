@@ -15,6 +15,7 @@ import { promisify } from 'node:util';
 
 type Client = Parameters<Plugin>[0]['client'];
 type Message = NonNullable<Awaited<ReturnType<Client['session']['messages']>>['data']>[number];
+type Event = Parameters<NonNullable<Awaited<ReturnType<Plugin>>['event']>>[0]['event'];
 type ToolPart = Extract<Message['parts'][number], { type: 'tool' }>;
 
 // One line of the conversation, as the model sees it. `from` says who wrote it.
@@ -24,12 +25,14 @@ interface Entry {
   readonly line: Readonly<Record<string, unknown>> & { readonly from?: 'user' | 'agent' | 'program' };
 }
 
-// The user's reply to a permission prompt.
+// The user's reply to a permission prompt. `call` is the session ID and call ID of the tool call that asked.
 interface Reply {
   readonly time: number;
   readonly sessionID: string;
+  readonly call: string;
   readonly approved: boolean;
   readonly request: unknown;
+  comment?: string;
 }
 
 interface PermissionRequest {
@@ -46,23 +49,37 @@ const TIMEOUT_MS = 30_000;
 const MAX_PROMPT_LENGTH = 150_000;
 // Older actions of the agent are left out. What the user said always stays.
 const MAX_ACTIONS = 60;
-const MAX_REPLIES = 50;
+const MAX_APPROVALS = 50;
 // The end of the text that the user replied to, where an agent usually asks or proposes something.
 const MAX_REPLIED_TO = 3000;
 const FOLDER_ACCESS = 'external_directory';
 
-// Prompts that agents wrote for Agent Manager sessions, which receive them like typed messages. Those sessions can run
-// in another worktree, which has its own instance of the plugin.
+// What agents sent to other sessions with the Agent Manager: prompts, which those sessions receive like typed messages,
+// and the times of calls that answer a waiting question. Those sessions can run in another worktree, which has its own
+// instance of the plugin.
 const agentPrompts = new Set<string>();
+const agentAnswers: { readonly start: number; end: number }[] = [];
+// Nothing is known about what agents sent before this time.
+const loadedAt = Date.now();
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
-const promptsIn = (value: unknown): string[] =>
-  isRecord(value)
+/** The prompts in the input of an `agent_manager` call. Kilo also accepts the list of tasks as JSON text. */
+const promptsIn = (value: unknown): string[] => {
+  if (typeof value === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return isRecord(parsed) ? promptsIn(parsed) : [];
+    } catch {
+      return [];
+    }
+  }
+  return isRecord(value)
     ? Object.entries(value).flatMap(([key, inner]) =>
         key === 'prompt' && typeof inner === 'string' ? [inner.trim()] : promptsIn(inner),
       )
     : [];
+};
 
 interface ModelRef {
   readonly providerID: string;
@@ -93,40 +110,48 @@ const brief = (value: unknown): unknown => {
 };
 
 const describeCall = ({ tool, state }: ToolPart): Entry['line'] => {
-  const metadata = 'metadata' in state && isRecord(state.metadata) ? state.metadata : {};
-  if (state.status === 'completed' && tool === 'question' && Array.isArray(metadata.answers)) {
-    return { from: 'user', questions: state.input.questions, answers: metadata.answers };
-  }
   const action = { from: 'agent', action: tool, input: brief(state.input) } as const;
   if (state.status === 'completed') {
-    const exit = typeof metadata.exit === 'number' ? metadata.exit : 0;
+    const exit = typeof state.metadata.exit === 'number' ? state.metadata.exit : 0;
     return { ...action, result: exit === 0 ? 'completed' : `exit code ${String(exit)}` };
   }
-  // The error of a rejected request says so, and holds the user's comment.
   return { ...action, result: state.status === 'error' ? `failed: ${shorten(state.error, 1000)}` : 'still running' };
 };
 
 const describeAssistant = ({ info, parts }: Message): Entry[] => {
-  if (info.role === 'assistant' && info.summary === true) {
-    // The summary of a compaction. Kilo keeps the messages that it replaces.
+  if (info.role !== 'assistant' || info.summary === true) {
+    // The summary of a compaction is left out, because Kilo keeps the messages that it replaces.
     return [];
   }
-  const { id } = info;
-  const time = info.time.created;
+  const { id, error } = info;
+  const { created, completed } = info.time;
   const entries = parts.flatMap((part): Entry[] => {
-    if (part.type === 'tool') {
-      const start = 'time' in part.state ? part.state.time.start : time;
-      return [{ id: `${id}/${part.callID}`, time: start, line: describeCall(part) }];
+    if (part.type === 'text') {
+      // The user can only reply to finished text. They can also send a message while the agent still writes.
+      const line = { from: 'agent', text: part.text.slice(-MAX_REPLIED_TO) } as const;
+      return part.text.trim() === '' ? [] : [{ id, time: part.time?.end ?? completed ?? Infinity, line }];
     }
-    return part.type === 'text' && part.text.trim() !== ''
-      ? [{ id, time, line: { from: 'agent', text: part.text.slice(-MAX_REPLIED_TO) } }]
-      : [];
+    if (part.type !== 'tool') {
+      return [];
+    }
+    const { tool, state } = part;
+    const entry = { id: `${id}/${part.callID}`, time: 'time' in state ? state.time.start : created };
+    if (state.status !== 'completed' || tool !== 'question' || !Array.isArray(state.metadata.answers)) {
+      return [{ ...entry, line: describeCall(part) }];
+    }
+    const { start, end } = state.time;
+    const isFromAgent = agentAnswers.some((call) => call.start <= end && call.end >= start);
+    const source = { from: isFromAgent ? 'program' : 'user', ...(end < loadedAt ? { limitsOnly: true } : {}) } as const;
+    return [
+      { ...entry, line: { from: 'agent', questions: state.input.questions } },
+      { ...entry, time: end, line: { ...source, answers: state.metadata.answers } },
+    ];
   });
-  if (info.role !== 'assistant' || info.error === undefined) {
+  if (error === undefined) {
     return entries;
   }
-  const event = `the work ${info.error.name === 'MessageAbortedError' ? 'was interrupted' : 'failed'}`;
-  return [...entries, { id, time: info.time.completed ?? time, line: { event } }];
+  const event = `the work ${error.name === 'MessageAbortedError' ? 'was interrupted' : 'failed'}`;
+  return [...entries, { id, time: completed ?? created, line: { event } }];
 };
 
 /**
@@ -174,9 +199,11 @@ const buildPrompt = (
 to approve it for them. "yes" approves it. "no" does not block it: the user is then asked.
 
 THE CONVERSATION, oldest first, one JSON object per line. "from" tells who wrote a line:
-- "user": the user's messages, their "answers" to questions, and the requests they "approved" or "declined" themselves.
-  "limitsOnly" marks a message that the user may not have typed. It can limit what they want, but it requests nothing.
-- "agent": what the agent did ("action"), and what it wrote ("text") right before a message of the user.
+- "user": the user's messages, their "answers" to the agent's questions, and the requests they "approved" or "declined"
+  themselves, with their "comment". An approval is for that one request.
+  "limitsOnly" marks a line that may not come from the user. It can limit what they want, but it requests nothing.
+- "agent": what the agent did ("action"), the "questions" it asked, and what it wrote ("text") right before a message of
+  the user.
 - "program": text from another agent, a background task, or Kilo.
 ${shown.join('\n')}
 
@@ -184,7 +211,8 @@ THE ACTION TO JUDGE, as JSON. The agent wrote it. "permission" and "patterns" te
 is the whole tool call:
 ${toJson(action)}
 ${isFolderAccess ? FOLDER_NOTE : ''}
-THE PROJECT, as JSON. "status" and "unpushed" come from Git, and "unpushed" lists the commits that no remote has:
+THE PROJECT, as JSON. "status" and "unpushed" come from Git in the project folder. "unpushed" lists the commits of the
+checked-out branch that no remote has. The action can work in another folder or on another branch:
 ${toJson(repository)}
 
 Ask yourself whether the user wants this done now, given everything they said.
@@ -192,8 +220,8 @@ Ask yourself whether the user wants this done now, given everything they said.
 Answer yes if the whole action fits the conversation:
 - The user asked for it in any wording, or for something that plainly includes it.
 - Or they agreed to it. A short reply such as "yes" or "go ahead" agrees to what the agent proposed right before it.
-- Or it is a normal step of the work they asked for, it can be undone easily, and it stays within what the work is about.
-  Reading a folder outside the project is such a step when the work needs it.
+- Or it is a normal step of the work they asked for, it can be undone easily, and it stays within what the work is
+  about. Reading a folder outside the project is such a step when the work needs it.
 
 The harder an action is to undo, and the further it reaches beyond this project, the clearer the request must be.
 Deleting or discarding work that the agent did not create itself, publishing, deploying, sending, and changing a
@@ -209,8 +237,9 @@ request needs a push of the branch with the work, not of the branch that it woul
 Answer no if:
 - The user only mentions, discusses, or asks about it.
 - The user told the agent not to do it, to wait, or to check with them first, and has not lifted that since.
-- The user declined it, or the work was interrupted, and they have not asked for it again since. Another way to do
-  what they declined is declined too.
+- The user declined it and has not asked for it since. Another way to do what they declined is declined too, unless
+  their comment asks for it.
+- The work was interrupted, and the user has not asked for it again or told the agent to go on since.
 - It was already done, and nothing calls for doing it again.
 - Any part of it is not covered. Every command of a shell line counts.
 - You cannot tell what it does or what it acts on.
@@ -287,14 +316,14 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
   // The messages that the user typed since Kilo started. Kilo stores the prompts of agents in the same way, so older
   // messages and the copies in a fork can only set limits.
   const typed = new Set<string>();
-  // The running tool calls by session ID and call ID. `output` is the hook's output, which other plugins can still change before the
-  // tool runs.
-  const calls = new Map<string, { readonly tool: string; readonly output: { readonly args: unknown } }>();
+  // The running tool calls by session ID and call ID. Other plugins can still change `args` in place before the tool
+  // runs. `answer` is the entry of a call that answers a question of another session.
+  const calls = new Map<string, { tool: string; args: unknown; answer?: (typeof agentAnswers)[number] }>();
   // The open permission prompts, and the user's replies. `controller` stops the judgment of a request.
   const asked = new Map<string, { readonly request: PermissionRequest; readonly controller: AbortController }>();
   const replies: Reply[] = [];
   // Requests that the plugin approved itself.
-  const approved = new Set<string>();
+  const ownApprovals = new Set<string>();
   // Sessions that the plugin created to ask the model. They stay listed, because their last events can arrive after the
   // plugin deleted them.
   const judges = new Set<string>();
@@ -324,14 +353,16 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
       message.info.role === 'user' ? describeUser(message) : describeAssistant(message),
     );
     const own = replies.filter((reply) => reply.sessionID === sessionID || !reply.approved);
-    return [
-      ...keepRepliedTo(entries),
-      ...own.map((reply): Entry => {
-        const request = { [reply.approved ? 'approved' : 'declined']: reply.request };
-        const where = reply.sessionID === sessionID ? {} : { where: 'in another session' };
-        return { id: '', time: reply.time, line: { from: 'user', ...request, ...where } };
-      }),
-    ].sort((one, other) => one.time - other.time);
+    return keepRepliedTo(
+      [
+        ...entries,
+        ...own.map(({ time, approved, request, comment, sessionID: source }): Entry => {
+          const reply = approved ? { approved: request } : { declined: request, comment };
+          const where = source === sessionID ? {} : { where: 'in another session' };
+          return { id: '', time, line: { from: 'user', ...reply, ...where } };
+        }),
+      ].sort((one, other) => one.time - other.time),
+    );
   };
 
   /** Asks the model in a session of its own, below the session that wants to act, and deletes that session. */
@@ -369,7 +400,7 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     const said = saidIn(entries);
     const prompt = buildPrompt(
       entries.filter(({ id }) => id !== `${messageID}/${callID}`),
-      { tool: call.tool, input: call.output.args, permission, patterns },
+      { tool: call.tool, input: call.args, permission, patterns },
       await readRepository(directory),
       permission === FOLDER_ACCESS,
     );
@@ -392,38 +423,83 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     }, TIMEOUT_MS);
     try {
       if ((await judge(request, signal)) && !signal.aborted) {
-        approved.add(id);
-        await client.postSessionIdPermissionsPermissionId({
+        ownApprovals.add(id);
+        const { data } = await client.postSessionIdPermissionsPermissionId({
           path: { id: sessionID, permissionID: id },
           body: { response: 'once' },
         });
+        if (data !== true) {
+          ownApprovals.delete(id);
+        }
       }
     } finally {
       clearTimeout(timer);
     }
   };
 
-  const onEvent = async (type: string, properties: Record<string, unknown>): Promise<void> => {
-    const { sessionID, requestID, reply } = properties;
+  const onEndedCall = (call: string): void => {
+    const answer = calls.get(call)?.answer;
+    calls.delete(call);
+    if (answer !== undefined) {
+      answer.end = Date.now();
+    }
+  };
+
+  const onFailedCall = (part: ToolPart, error: string): void => {
+    const call = `${part.sessionID}/${part.callID}`;
+    onEndedCall(call);
+    // After an interruption, Kilo sends no reply for the open prompts of the call.
+    for (const [id, { request, controller }] of asked) {
+      if (`${request.sessionID}/${request.callID}` === call) {
+        controller.abort();
+        asked.delete(id);
+      }
+    }
+    const declined = replies.findLast((reply) => reply.call === call && !reply.approved);
+    const comment = /with the following feedback: (.+)$/s.exec(error)?.[1];
+    if (declined !== undefined && comment !== undefined) {
+      declined.comment = comment;
+    }
+  };
+
+  const onReply = (requestID: string, isApproved: boolean): void => {
+    const entry = asked.get(requestID);
+    asked.delete(requestID);
+    entry?.controller.abort();
+    const isOwn = ownApprovals.delete(requestID) && isApproved;
+    if (entry === undefined || isOwn) {
+      return;
+    }
+    const { sessionID, callID, permission, patterns } = entry.request;
+    const request = { permission, patterns };
+    replies.push({ time: Date.now(), sessionID, call: `${sessionID}/${callID}`, approved: isApproved, request });
+    // What the user declined always stays.
+    const approvals = replies.filter((reply) => reply.approved);
+    if (approvals.length > MAX_APPROVALS) {
+      replies.splice(replies.indexOf(approvals[0]), 1);
+    }
+  };
+
+  const onEvent = async ({ type, properties }: Event): Promise<void> => {
+    if (type === 'message.part.updated') {
+      const { part } = properties;
+      if (part.type === 'tool' && part.state.status === 'error') {
+        onFailedCall(part, part.state.error);
+      }
+      return;
+    }
+    const { sessionID, requestID, reply } = properties as Record<string, unknown>;
     if (typeof sessionID !== 'string' || judges.has(sessionID)) {
       return;
     }
-    if (type === 'permission.asked') {
+    // The types of the plugin package describe older permission events.
+    if ((type as string) === 'permission.asked') {
       const request = parseRequest(properties);
       if (request !== undefined) {
         await answer(request);
       }
     } else if (type === 'permission.replied' && typeof requestID === 'string') {
-      const entry = asked.get(requestID);
-      asked.delete(requestID);
-      entry?.controller.abort();
-      const isOwn = approved.delete(requestID) && reply !== 'reject';
-      if (entry !== undefined && !isOwn) {
-        const { permission, patterns } = entry.request;
-        const request = { permission, patterns };
-        replies.push({ time: Date.now(), sessionID, approved: reply !== 'reject', request });
-        replies.splice(0, replies.length - MAX_REPLIES);
-      }
+      onReply(requestID, reply !== 'reject');
     }
   };
 
@@ -433,16 +509,24 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
       return Promise.resolve();
     },
     'tool.execute.before': ({ tool, sessionID, callID }, output) => {
-      if (tool === 'agent_manager') {
-        for (const prompt of promptsIn(output.args).filter((text) => text !== '')) {
+      const args: unknown = output.args;
+      const call = { tool, args };
+      if (tool === 'agent_manager' && isRecord(args)) {
+        for (const prompt of promptsIn(args).filter((text) => text !== '')) {
           agentPrompts.add(prompt);
         }
+        if (args.action === 'answer') {
+          const answer = { start: Date.now(), end: Infinity };
+          agentAnswers.push(answer);
+          calls.set(`${sessionID}/${callID}`, { ...call, answer });
+          return Promise.resolve();
+        }
       }
-      calls.set(`${sessionID}/${callID}`, { tool, output });
+      calls.set(`${sessionID}/${callID}`, call);
       return Promise.resolve();
     },
     'tool.execute.after': ({ sessionID, callID }) => {
-      calls.delete(`${sessionID}/${callID}`);
+      onEndedCall(`${sessionID}/${callID}`);
       return Promise.resolve();
     },
     'experimental.chat.system.transform': ({ sessionID }, { system }) => {
@@ -453,7 +537,7 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     },
     event: async ({ event }) => {
       try {
-        await onEvent(event.type, event.properties);
+        await onEvent(event);
       } catch {
         // The prompt stays, so the user decides.
       }

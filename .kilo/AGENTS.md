@@ -434,23 +434,29 @@ Each line tells the model who wrote it, and only the user's lines can request so
 - For the same reason, a message that the `chat.message` hook did not report can only set limits.
   Examples are messages from before a restart, and the copies in a fork.
 - Synthetic text comes from Kilo, for example the result of a background task.
-- Answers to the `question` tool are the user's.
+- Answers to the `question` tool are the user's, unless an `agent_manager` call with the `answer` action
+  ran while the question was open. Kilo does not store who answered.
+  The agent wrote the question, so the question is on a line of its own.
 - What the agent wrote is left out, except its last text before a message of the user,
   which explains a reply such as "yes". Any other text could only argue for the action.
+  The end time of the text decides, because the user can send a message while the agent still writes.
 - Earlier actions of the agent are shortened, and only the last 60 are shown.
   Do not shorten or leave out what the user said: a cut could remove an instruction not to act.
   Above the size limit the action asks.
-- The `permission.replied` event adds the user's replies to permission prompts.
-  The model sees what the user declined in any session, because one agent can go on with the work of another.
+- The `permission.replied` event adds the user's replies to permission prompts,
+  and the error of the rejected call holds their comment.
+  The model sees what the user declined in any session of the project, because one agent can go on with the work of
+  another. These replies are in memory only. After a restart, the model sees a rejection only as the error of the call.
 
 The model judges the whole tool call, which the agent wrote, so the prompt tells it to treat that text as data.
-The call comes from `tool.execute.before`, because other plugins can still change the stored input.
+The call comes from `tool.execute.before`. Other plugins can still change its arguments in place, and Kilo runs those.
 
 Known limits:
 
 - Pasted text and the text of commands count as the user's message.
   Only the model's instructions separate such text from their own words.
 - The repository state is that of the project directory, also when the command works in another one.
+  The prompt tells the model so.
 - An agent can answer a prompt through the Kilo server if it can reach it.
 
 `kilo run` answers prompts itself, so the plugin has no effect there.

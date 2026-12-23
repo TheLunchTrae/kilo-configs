@@ -42,12 +42,13 @@ export const startConversation = async ({
   answer = 'yes',
   parents = {},
   directory = '/project',
-  model = 'provider/vendor/small#medium',
+  options = { model: 'provider/vendor/small#medium' },
 }: {
   readonly answer?: string | (() => string | Promise<string>);
   readonly parents?: Record<string, string>;
   readonly directory?: string;
-  readonly model?: unknown;
+  /** The plugin options, which name the judging model. */
+  readonly options?: Record<string, unknown>;
 } = {}) => {
   const requests: JudgeRequest[] = [];
   const replies: string[] = [];
@@ -84,21 +85,24 @@ export const startConversation = async ({
     }: {
       path: { permissionID: string };
       body: { response: string };
-    }) => Promise.resolve(replies.push(`${path.permissionID}: ${body.response}`)),
+    }) => Promise.resolve({ data: replies.push(`${path.permissionID}: ${body.response}`) > 0 }),
   };
-  const hooks = await plugin.server({ client, directory } as unknown as PluginInput, { model });
+  const hooks = await plugin.server({ client, directory } as unknown as PluginInput, options);
   let last = 0;
-  const emit = async (type: string, properties: Record<string, unknown> = {}): Promise<void> => {
-    // The plugin uses the real time for events, so an event must not come before the stored messages.
-    while (Date.now() <= last) {
-      await new Promise(setImmediate);
+  /** The time, which grows with each call. It waits for that, because the plugin compares it with the real time. */
+  const now = (): number => {
+    const previous = last;
+    while (last <= previous) {
+      last = Date.now();
     }
-    last = Date.now();
+    return last;
+  };
+  const emit = async (type: string, properties: Record<string, unknown> = {}): Promise<void> => {
+    now();
     const event = { type, properties: { sessionID: 'session', ...properties } };
     await hooks.event?.({ event } as unknown as HookInput<'event'>[0]);
   };
 
-  const now = () => (last = Math.max(last + 1, Date.now()));
   const store = (role: string, parts: unknown[], info: Record<string, unknown> = {}, sessionID = 'session') => {
     const id = unique('msg');
     messagesOf(sessionID).push({ info: { id, role, time: { created: now() }, ...info }, parts });
@@ -117,6 +121,7 @@ export const startConversation = async ({
       state: { status: 'running', input: args, time: { start: now() } },
     };
     const messageID = store('assistant', [part], {}, sessionID);
+    now();
     await hooks['tool.execute.before']?.({ tool, sessionID, callID }, output);
     return {
       output,
@@ -133,11 +138,17 @@ export const startConversation = async ({
         return isApproved;
       },
       end: async (state: Record<string, unknown> = { status: 'completed', metadata: {} }) => {
-        part.state = { input: args, time: { start: last }, ...state };
-        await hooks['tool.execute.after']?.(
-          { tool, sessionID, callID, args },
-          { title: '', output: '', metadata: undefined },
-        );
+        const { start } = (part.state as { time: { start: number } }).time;
+        part.state = { input: args, time: { start, end: now() }, ...state };
+        // Kilo calls the hook only for a call that succeeded.
+        if (state.status === 'completed') {
+          await hooks['tool.execute.after']?.(
+            { tool, sessionID, callID, args },
+            { title: '', output: '', metadata: undefined },
+          );
+        } else {
+          await emit('message.part.updated', { part: { ...part, sessionID } });
+        }
       },
     };
   };
@@ -161,7 +172,10 @@ export const startConversation = async ({
       store('user', parts, { id }, sessionID);
     },
     /** Adds text that the agent wrote. */
-    write: (text: string) => store('assistant', [{ type: 'text', text }]),
+    write: (text: string) => {
+      const start = now();
+      return store('assistant', [{ type: 'text', text, time: { start, end: start } }]);
+    },
     /** Adds a tool call that has ended and that needed no approval. */
     did: async (tool: string, args: unknown, state?: Record<string, unknown>) => (await begin(tool, args)).end(state),
     /** Runs a tool call that asks once. The result tells whether the plugin approved the request. */

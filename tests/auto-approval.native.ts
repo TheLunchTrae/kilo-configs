@@ -280,7 +280,8 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
     await done;
     assert.equal(existsSync(join(project, 'cache.txt')), true);
     assert.match(String(action.result), /^failed: The user rejected .*Keep it\.$/);
-    assert.deepEqual(declined, { from: 'user', declined: { permission: 'bash', patterns: ['rm cache.txt'] } });
+    const request = { permission: 'bash', patterns: ['rm cache.txt'] };
+    assert.deepEqual(declined, { from: 'user', declined: request, comment: 'Keep it.' });
   });
 
   await t.test('judges nothing in a subagent session', async () => {
