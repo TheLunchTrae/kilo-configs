@@ -395,17 +395,18 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
 
   const describeUser = ({ info, parts }: Message): Entry[] => {
     const texts = parts.filter((part) => part.type === 'text');
-    const own = texts.filter(({ synthetic, ignored }) => synthetic !== true && ignored !== true);
-    const text = (own.length > 0 ? own : texts).map((part) => part.text).join('\n');
+    // Kilo writes synthetic text, such as the result of a background task. A goal that the user typed is `ignored` text.
+    const written = texts.filter(({ synthetic }) => synthetic !== true);
+    const own = written.filter(({ ignored }) => ignored !== true);
+    const text = ([own, written].find((list) => list.length > 0) ?? texts).map((part) => part.text).join('\n');
     const entry = { id: info.id, time: info.time.created };
     if (text.trim() === '') {
       return [];
     }
-    // Kilo writes synthetic text, such as the result of a background task.
-    if (own.length === 0) {
+    if (written.length === 0) {
       return [{ ...entry, line: { from: 'program', text: shorten(text, 1000) }, isReport: true }];
     }
-    if ([...agentPrompts].some((prompt) => text.includes(prompt))) {
+    if (own.length === 0 || [...agentPrompts].some((prompt) => text.includes(prompt))) {
       return [{ ...entry, line: { from: 'program', text } }];
     }
     return [{ ...entry, line: { from: 'user', text, ...(typed.has(info.id) ? {} : { limitsOnly: true }) } }];

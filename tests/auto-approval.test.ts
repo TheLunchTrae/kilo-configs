@@ -462,18 +462,24 @@ describe('auto-approval plugin', () => {
     assert.deepEqual(event, { event: `${missing} earlier lines of the agent and of programs are not shown` });
   });
 
-  it('leaves out old reports of programs, but never a message that an agent copied', async () => {
+  it('leaves out old reports of programs, but no goal and no message that an agent copied', async () => {
     const session = await startConversation();
     await session.say('commit/push');
     const text = 'Fix the lexer. Do not push it.';
     await session.say(text);
     await session.did('agent_manager', { tasks: [{ prompt: 'Fix the lexer.' }] });
+    const goal = `/goal ${'x'.repeat(1000)} Do not push it. ${'x'.repeat(1000)}`;
+    session.store('user', [{ type: 'text', text: goal, ignored: true }]);
     for (let count = 0; count < 160; count++) {
       const report = `Report ${String(count)} ${'x'.repeat(1000)}`;
       session.store('user', [{ type: 'text', text: report, synthetic: true }]);
     }
     assert.equal(await session.act(push), true);
-    assert.ok(linesOf(session.requests[0].prompt).some((line) => line.text === text));
+    const messages = linesOf(session.requests[0].prompt).slice(1, 5);
+    assert.deepEqual(
+      messages.filter(({ from }) => from === 'program').map((line) => line.text),
+      [text, goal],
+    );
   });
 
   it('asks rather than leaving out the latest actions of the agent', async () => {
