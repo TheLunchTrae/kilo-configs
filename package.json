@@ -15,10 +15,10 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test"
   },
   "engines": {
-    "kilo": "7.9.1"
+    "kilo": "7.10.0"
   },
   "dependencies": {
-    "@kilocode/plugin": "7.9.1",
+    "@kilocode/plugin": "7.10.0",
     "jsonc-parser": "3.3.1",
     "semver": "7.8.5"
   },
@@ -26,7 +26,7 @@
     "@biomejs/biome": "2.6.4",
     "@eslint-community/eslint-plugin-eslint-comments": "4.7.2",
     "@eslint/js": "10.0.1",
-    "@kilocode/sdk": "7.9.1",
+    "@kilocode/sdk": "7.10.0",
     "@opentui/core": "0.9.10",
     "@opentui/keymap": "0.9.10",
     "@opentui/solid": "0.9.10",
