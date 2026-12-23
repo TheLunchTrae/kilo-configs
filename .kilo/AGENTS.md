@@ -441,7 +441,9 @@ Each line tells the model who wrote it, and only the user's lines can request so
   which explains a reply such as "yes". Any other text could only argue for the action.
   The end time of the text decides, because the user can send a message while the agent still writes.
 - Earlier actions of the agent are shortened, and only the last 60 are shown.
-  Above the size limit, the oldest actions and texts of the agent are left out, except the last 10.
+  Long commands and texts of the agent and of programs keep their start and end,
+  because a push often follows a long commit message in the same command.
+  Above the size limit, the oldest actions and texts of the agent and of programs are left out, except the last 10.
   Those can show that the action was already done.
   Do not shorten or leave out what the user said: a cut could remove an instruction not to act.
   When the rest is still above the limit, the action asks.

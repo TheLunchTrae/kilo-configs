@@ -434,7 +434,7 @@ describe('auto-approval plugin', () => {
     await session.act(push);
     const lines = linesOf(session.requests[0].prompt);
     assert.equal(lines.length, 62);
-    assert.deepEqual(lines[0], { event: '5 earlier lines of the agent are not shown' });
+    assert.deepEqual(lines[0], { event: '5 earlier lines of the agent and of programs are not shown' });
     assert.equal(lines[1].text, 'Fix the parser.');
     assert.deepEqual(lines[2].input, { command: 'step 5' });
   });
@@ -458,7 +458,18 @@ describe('auto-approval plugin', () => {
       .filter(({ from }) => from === 'agent')
       .map((line) => /(?:Proposal|step) \d+/.exec(JSON.stringify(line))?.[0]);
     assert.deepEqual(kept, written.slice(-kept.length));
-    assert.deepEqual(event, { event: `${String(140 - kept.length)} earlier lines of the agent are not shown` });
+    const missing = String(140 - kept.length);
+    assert.deepEqual(event, { event: `${missing} earlier lines of the agent and of programs are not shown` });
+  });
+
+  it('leaves out old reports of programs before the prompt gets too long', async () => {
+    const session = await startConversation();
+    await session.say('commit/push');
+    for (let count = 0; count < 160; count++) {
+      const text = `Report ${String(count)} ${'x'.repeat(1000)}`;
+      session.store('user', [{ type: 'text', text, synthetic: true }]);
+    }
+    assert.equal(await session.act(push), true);
   });
 
   it('asks rather than leaving out the latest actions of the agent', async () => {
