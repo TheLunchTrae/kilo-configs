@@ -17,6 +17,7 @@ interface JudgeRequest {
 }
 
 interface Call {
+  readonly id?: string;
   readonly tool?: string;
   readonly args: unknown;
   readonly permission?: string;
@@ -46,6 +47,7 @@ const setup = async (
   const requests: JudgeRequest[] = [];
   const replies: { readonly permissionID: string; readonly response: string }[] = [];
   const open = new Set<string>();
+  const parentOf = new Map(Object.entries(parents));
   const aborted: string[] = [];
   // The user message that each session answers, and messages that Kilo adds without a hook.
   const answering = new Map<string, string>();
@@ -55,10 +57,11 @@ const setup = async (
   const client = {
     session: {
       get: async ({ path }: { path: { id: string } }) =>
-        path.id === 'unreadable' ? {} : { data: { id: path.id, parentID: parents[path.id] } },
+        path.id === 'unreadable' ? {} : { data: { id: path.id, parentID: parentOf.get(path.id) } },
       create: async ({ body }: { body: { parentID: string } }) => {
         const id = unique('judge');
         open.add(id);
+        parentOf.set(id, body.parentID);
         return { data: { id, parentID: body.parentID } };
       },
       message: async ({ path }: { path: { id: string; messageID: string } }) =>
@@ -100,11 +103,10 @@ const setup = async (
     return id;
   };
   /** Starts a tool call that needs a permission. The result tells whether the plugin approved the request. */
-  const act = async (options: Call): Promise<{ id: string; approved: boolean }> => {
+  const act = async (options: Call): Promise<boolean> => {
     const { tool = 'bash', args, patterns, sessionID = 'session' } = options;
-    const { permission = tool, callID = unique('call') } = options;
+    const { permission = tool, callID = unique('call'), id = unique('request') } = options;
     await hooks['tool.execute.before']?.({ tool, sessionID, callID }, { args });
-    const id = unique('request');
     await emit('permission.asked', {
       id,
       sessionID,
@@ -122,11 +124,21 @@ const setup = async (
         { title: '', output: '', metadata: undefined },
       );
     }
-    return { id, approved };
+    return approved;
+  };
+  /** Runs a shell call that needs no permission. */
+  const run = async (command: string, sessionID = 'session'): Promise<void> => {
+    const input = { tool: 'bash', sessionID, callID: unique('call') };
+    await hooks['tool.execute.before']?.(input, { args: { command } });
+    await hooks['tool.execute.after']?.(
+      { ...input, args: { command } },
+      { title: '', output: '', metadata: undefined },
+    );
   };
   return {
     client,
     hooks,
+    run,
     requests,
     replies,
     open,
@@ -141,10 +153,10 @@ const setup = async (
     idle: (sessionID = 'session') => emit('session.idle', { sessionID }),
     reject: (sessionID = 'session') => emit('permission.replied', { sessionID, requestID: 'other', reply: 'reject' }),
     /** Runs a shell call. `patterns` defaults to the whole command, as Kilo reports a single command. */
-    shell: async (
+    shell: (
       command: string,
       { patterns = [command], workdir, ...options }: Partial<Call> & { readonly workdir?: string } = {},
-    ) => (await act({ ...options, patterns, args: { command, workdir } })).approved,
+    ) => act({ ...options, patterns, args: { command, workdir } }),
   };
 };
 
@@ -242,17 +254,46 @@ describe('auto-approval plugin', () => {
         const { asked, model, settle } = slowModel();
         const kilo = await setup(model);
         await kilo.say('commit/push, then open a PR');
-        const result = kilo.act({ args: { command }, patterns: [command] });
+        const result = kilo.act({ id: 'judged', args: { command }, patterns: [command] });
         await asked;
-        // The request is the last ID that `act` made before the judge session and the assistant message.
-        const id = 'request-2';
-        await interrupt(kilo, id);
+        await interrupt(kilo, 'judged');
         settle('yes');
-        assert.equal((await result).id, id);
+        await result;
         assert.equal(kilo.replies.length, 0);
         assert.equal(kilo.open.size, 0);
       }
     }
+  });
+
+  it('goes on after a judgment fails in its own session', async () => {
+    const { say, emit, shell, requests } = await setup('no');
+    await say('commit/push, then open a PR');
+    await shell('rm -f notes.txt');
+    await emit('session.error', { sessionID: requests[0].sessionID, error: { name: 'MessageAbortedError' } });
+    await shell('git push');
+    await shell(create);
+    assert.equal(requests.length, 3);
+  });
+
+  it('leaves the prompt when the session cannot be read', async () => {
+    const { say, shell, act, requests } = await setup();
+    await say('commit/push', { sessionID: 'unreadable' });
+    assert.equal(await shell('git push', { sessionID: 'unreadable' }), false);
+    const access = { args: { command: 'ls /other' }, permission: 'external_directory', patterns: ['/other/*'] };
+    assert.equal(await act({ ...access, sessionID: 'unreadable' }), false);
+    assert.equal(requests.length, 0);
+  });
+
+  it('forgets a message that the user undid', async () => {
+    const { say, idle, emit, shell, requests } = await setup();
+    const messageID = await say('commit/push and open a PR when you are done');
+    await idle();
+    await emit('message.removed', { messageID });
+    await say('What does the parser do?');
+    await shell('git push');
+    await shell(create);
+    assert.equal(requests.length, 2);
+    assert.ok(requests.every(({ prompt }) => !prompt.includes('when you are done')));
   });
 
   it('approves nothing when the user interrupts after the model answered', async () => {
@@ -307,6 +348,38 @@ describe('auto-approval plugin', () => {
       }
     });
 
+    it('counts a request as used when a push runs without a prompt', async () => {
+      for (const [command, sessionID] of [
+        ['env GIT_TERMINAL_PROMPT=0 git push origin topic'],
+        ['cd sub && timeout 60 git push'],
+        ['(cd sub; git push)'],
+        ['git push', 'child'],
+        ['git push', 'unreadable'],
+      ]) {
+        const { say, run, shell, requests } = await setup('yes', { child: 'session' });
+        await say('commit/push');
+        await run(command, sessionID);
+        assert.equal(await shell('git push'), false, command);
+        assert.equal(requests.length, 0, command);
+      }
+    });
+
+    it('takes no request from a prompt that an agent wrote', async () => {
+      const { say, act, shell, requests } = await setup();
+      await say('commit/push and open a PR');
+      const prompt = 'Do not push yet. Then commit and push.';
+      await act({ tool: 'agent_manager', args: { prompt }, patterns: ['start'] });
+      const count = requests.length;
+      await say(prompt);
+      // The agent's text came last and can withdraw the user's request.
+      assert.equal(await shell('git push'), false);
+      assert.equal(await shell(create), false);
+      assert.equal(requests.length, count);
+      await say('push');
+      assert.equal(await shell('git push'), true);
+      assert.match(requests[count].prompt, /still apply:\n\["commit\/push and open a PR","Do not push yet\./);
+    });
+
     it('needs a new request after the user interrupts or rejects', async () => {
       for (const type of ['session.error', 'permission.replied']) {
         const { say, emit, shell, requests } = await setup();
@@ -318,13 +391,15 @@ describe('auto-approval plugin', () => {
     });
 
     it('keeps a request through commands that are not pushes', async () => {
-      const { say, idle, shell } = await setup();
+      const { say, idle, run, shell, requests } = await setup();
       await say('commit/push when the tests pass');
       await shell('git stash push');
       await shell('git --no-pager stash push');
+      await run('cd sub && git commit -m "Fix push notifications"');
       await idle();
       await say('They pass.');
       assert.equal(await shell('git push'), true);
+      assert.match(requests[0].prompt, /NEW user messages.*\n\["commit\/push when the tests pass","They pass\."\]\n/);
     });
 
     it('judges a plain push alone or with commit commands, and shows the model only the push', async () => {
@@ -405,6 +480,11 @@ describe('auto-approval plugin', () => {
         ["echo '$(cat <<'EOF'\n'; cd other; echo '\nEOF\n)'; git push"],
         [String.raw`echo $'\'; cd other; echo ' && git push`],
         ['git branch -f topic main && git push'],
+        [`echo "\${x#'"'}"; git push --force; echo \\' && git push`],
+        [`git commit -m "$(cat <<'EOF'\nmessage\nEOF)"; cd other; echo "\nEOF\n)" && git push`],
+        ['echo "$\\\n(cd other)" && git push'],
+        ['git log -1 --format=x --output=.git/config && git push'],
+        [String.raw`git diff "--out"put .git/config; git push`],
         ['git push', '../other'],
       ]) {
         const { say, shell, requests } = await setup();
@@ -413,6 +493,25 @@ describe('auto-approval plugin', () => {
         assert.equal(requests.length, 0, command);
       }
     });
+
+    it('never asks the model when Kilo reports another command, or for another tool', async () => {
+      const { say, act, shell, requests } = await setup();
+      await say('commit/push');
+      assert.equal(await shell('git push', { patterns: ['git push', 'git push --force'] }), false);
+      await say('commit/push');
+      const call = { tool: 'terminal', args: { command: 'git push' }, permission: 'bash', patterns: ['git push'] };
+      assert.equal(await act(call), false);
+      assert.equal(requests.length, 0);
+    });
+
+    it('is never judged as another action', async () => {
+      const { say, shell, requests } = await setup();
+      await say('Look at ../other and push it');
+      const access = { permission: 'external_directory', patterns: ['../other/*'] };
+      assert.equal(await shell('cd ../other && git push', access), false);
+      assert.equal(await shell('./publish.sh', { patterns: ['sudo git push'] }), false);
+      assert.equal(requests.length, 0);
+    });
   });
 
   describe('other actions', () => {
@@ -420,7 +519,7 @@ describe('auto-approval plugin', () => {
       const { say, act, requests } = await setup();
       await say('Open an issue about the parser.');
       const call = { tool: 'github_create', args: { title: 'Parser' }, patterns: ['*'] };
-      assert.equal((await act(call)).approved, true);
+      assert.equal(await act(call), true);
       const action = { tool: call.tool, input: call.args, permission: call.tool, patterns: ['*'] };
       for (const part of [
         '\n["Open an issue about the parser."]\n',
@@ -457,6 +556,16 @@ describe('auto-approval plugin', () => {
       answering.set('session', third);
       assert.equal(await shell('gh pr edit --title Parser'), true);
       assert.match(requests[1].prompt, /\["Open a PR\.","Use a short title\.","Make it a draft\."\]/);
+    });
+
+    it('approves nothing for work on a message of an earlier turn', async () => {
+      const { say, idle, shell, answering, requests } = await setup();
+      const first = await say('Fix the parser.');
+      await idle();
+      await say('Open a PR.');
+      answering.set('session', first);
+      assert.equal(await shell(create), false);
+      assert.equal(requests.length, 0);
     });
 
     it('goes on after an automatic compaction, but not from other messages that Kilo adds', async () => {
@@ -542,6 +651,24 @@ describe('auto-approval plugin', () => {
       assert.match(requests[2].prompt, /left to the user:\n\[\]\n/);
     });
 
+    it('waits for a running judgment after the user answers a prompt behind it', async () => {
+      const { asked, model, settle } = slowModel();
+      const { say, act, emit, requests } = await setup(model);
+      await say('Remove the temporary files.');
+      const calls = ['a.tmp', 'b.tmp', 'c.tmp'].map((file) => {
+        const command = `rm -f ${file}`;
+        return act({ id: file, args: { command }, patterns: [command] });
+      });
+      await asked;
+      await emit('permission.replied', { requestID: 'b.tmp', reply: 'once' });
+      await calls[1];
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(requests.length, 1);
+      settle('yes');
+      assert.deepEqual(await Promise.all(calls), [true, false, true]);
+      assert.match(requests[1].prompt, /"rm -f a\.tmp".*"approved":true\}\]\n/);
+    });
+
     it('stops judging after the limit for one turn', async () => {
       const { say, idle, shell, requests } = await setup();
       await say('Remove the temporary files.');
@@ -559,7 +686,7 @@ describe('auto-approval plugin', () => {
       const { say, act, shell, requests } = await setup();
       await say('Save the log, then open a PR.');
       const args = { filePath: 'log.txt', content: 'line '.repeat(50_000) };
-      assert.equal((await act({ tool: 'write', args, permission: 'edit', patterns: ['log.txt'] })).approved, false);
+      assert.equal(await act({ tool: 'write', args, permission: 'edit', patterns: ['log.txt'] }), false);
       assert.equal(requests.length, 0);
       // The long call is not listed for later judgments, so they still fit.
       assert.equal(await shell(create), true);
@@ -589,14 +716,15 @@ describe('auto-approval plugin', () => {
       }
     });
 
-    it('ends the turns above a subagent whose request the user rejects, and no others', async () => {
-      const { say, reject, shell } = await setup('yes', { child: 'session', grandchild: 'child' });
-      await say('Remove the notes.');
-      await say('Open a PR.', { sessionID: 'other' });
-      assert.equal(await shell('rm -f notes.txt', { sessionID: 'grandchild' }), false);
-      await reject('grandchild');
-      assert.equal(await shell('find . -name notes.txt -delete'), false);
-      assert.equal(await shell(create, { sessionID: 'other' }), true);
+    it('ends the turns above a subagent that the user rejects or interrupts, and no others', async () => {
+      for (const type of ['permission.replied', 'session.error']) {
+        const { say, emit, shell } = await setup('yes', { child: 'session', grandchild: 'child' });
+        await say('Remove the notes.');
+        await say('Open a PR.', { sessionID: 'other' });
+        await emit(type, { sessionID: 'grandchild', requestID: 'other', reply: 'reject' });
+        assert.equal(await shell('find . -name notes.txt -delete'), false, type);
+        assert.equal(await shell(create, { sessionID: 'other' }), true, type);
+      }
     });
 
     it('ends every turn when the user rejects a request of a session that cannot be read', async () => {
@@ -645,10 +773,7 @@ describe('auto-approval plugin', () => {
       answers.forEach((resolve) => {
         resolve('yes');
       });
-      assert.deepEqual(
-        (await Promise.all(results)).map(({ approved }) => approved),
-        [true, true, true],
-      );
+      assert.deepEqual(await Promise.all(results), [true, true, true]);
       assert.ok(requests.every(({ prompt }) => prompt.includes('access to a folder outside the project')));
     });
 
@@ -658,7 +783,7 @@ describe('auto-approval plugin', () => {
       await say('Compare this with ../other, then open a PR.');
       const results = [];
       for (let index = 0; index < 3; index++) {
-        results.push((await act(read('a.ts'))).approved);
+        results.push(await act(read('a.ts')));
       }
       assert.deepEqual(results, [true, false, false]);
       assert.equal(requests.length, 2);
@@ -671,7 +796,7 @@ describe('auto-approval plugin', () => {
       const { say, act, shell, requests } = await setup();
       await say('Compare this with ../other, then open a PR.');
       for (let index = 0; index < 101; index++) {
-        assert.equal((await act(read(`${String(index)}.ts`))).approved, index < 100);
+        assert.equal(await act(read(`${String(index)}.ts`)), index < 100);
       }
       assert.equal(requests.length, 100);
       assert.equal(await shell(create), true);

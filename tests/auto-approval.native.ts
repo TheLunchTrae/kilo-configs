@@ -31,7 +31,8 @@ const textOf = (content: unknown): string =>
 
 /**
  * Starts a Kilo server with the plugin, on a mock model. `commands` lists the shell commands that the agent runs for
- * each user message, one after another. `approved` lists the commands for which the judging model answers yes.
+ * each user message, one after another. `approved` lists the commands for which the judging model answers yes. A message
+ * with "whole log" fills the context, so Kilo compacts the session after the first step.
  */
 const startKilo = async (t: TestContext, commands: Record<string, string[]>, approved: string[]) => {
   const binary = nativeBinary();
@@ -56,8 +57,8 @@ const startKilo = async (t: TestContext, commands: Record<string, string[]>, app
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
     request.on('end', () => {
       const input = JSON.parse(body) as ChatRequest;
-      const chunk = (delta: object, finish: string | null) =>
-        `data: ${JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+      const chunk = (delta: object, finish: string | null, usage?: object) =>
+        `data: ${JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', created: 1, model: 'fixture', choices: [{ index: 0, delta, finish_reason: finish }], usage })}\n\n`;
       const say = (content: string) => chunk({ role: 'assistant', content }, null) + chunk({}, 'stop');
       const last = input.messages.findLastIndex(({ role }) => role === 'user');
       const text = textOf(input.messages[last]?.content);
@@ -74,7 +75,13 @@ const startKilo = async (t: TestContext, commands: Record<string, string[]>, app
         const id = `call_${String(Date.now())}_${String(results)}`;
         response.write(
           chunk({ role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: call }] }, null) +
-            chunk({}, 'tool_calls'),
+            chunk(
+              {},
+              'tool_calls',
+              text.includes('whole log')
+                ? { prompt_tokens: 59_500, completion_tokens: 10, total_tokens: 59_510 }
+                : undefined,
+            ),
         );
       }
       response.end('data: [DONE]\n\n');
@@ -198,14 +205,27 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
       'Remove the second draft too.': ['rm drafts/second.txt'],
       'Remove the cache.': ['rm cache.txt', 'rm -f cache.txt'],
       'Remove the log.': ['rm log.txt'],
+      'Remove the notes in a subagent.': ['rm other.txt', 'rm -f kept.txt'],
+      'What do the notes say?': ['git push -u origin topic'],
+      'Read the whole log, then remove both parts.': ['rm part1.txt'],
+      'Continue if you have next steps': ['rm part2.txt'],
     },
-    ['rm -r build', 'git push -u origin topic', 'rm drafts/second.txt', 'rm -f cache.txt', 'rm log.txt'],
+    [
+      'rm -r build',
+      'git push -u origin topic',
+      'rm drafts/second.txt',
+      'rm -f cache.txt',
+      'rm log.txt',
+      'rm -f kept.txt',
+      'rm part1.txt',
+      'rm part2.txt',
+    ],
   );
   for (const folder of ['build', 'drafts']) {
     await mkdir(join(project, folder));
   }
-  for (const file of ['notes.txt', 'drafts/other.txt', 'drafts/second.txt', 'cache.txt', 'log.txt']) {
-    await writeFile(join(project, file), 'Fixture\n');
+  for (const file of ['notes', 'drafts/other', 'drafts/second', 'cache', 'log', 'other', 'kept', 'part1', 'part2']) {
+    await writeFile(join(project, `${file}.txt`), 'Fixture\n');
   }
 
   await t.test('approves an action that the user requested, without offering tools to the judging model', async () => {
@@ -260,6 +280,36 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
     await reply(request, 'reject');
     await done;
     assert.equal(judged.length, count);
+  });
+
+  await t.test('approves nothing more after the user interrupts a subagent', async () => {
+    const session = await open();
+    const done = say(session, 'Remove the notes in a subagent.');
+    const request = await prompt(session, 'rm other.txt');
+    const child = await open(session);
+    const childDone = say(child, 'Remove the log.');
+    await prompt(child, 'rm log.txt');
+    await call(`/session/${child}/abort`, {});
+    await childDone;
+    await reply(request, 'once');
+    await reply(await prompt(session, 'rm -f kept.txt'), 'reject');
+    await done;
+    assert.equal(existsSync(join(project, 'kept.txt')), true);
+  });
+
+  await t.test('forgets a message that the user undid', async () => {
+    const session = await open();
+    await say(session, 'Push it when you are done.');
+    const [{ info }] = await call<{ info: { id: string } }[]>(`/session/${session}/message`);
+    await call(`/session/${session}/revert`, { messageID: info.id });
+    await say(session, 'What do the notes say?');
+    const text = textOf(judged.at(-1)?.messages[1].content);
+    assert.ok(text.includes('\n["What do the notes say?"]\n') && !text.includes('Push it'), text);
+  });
+
+  await t.test('goes on after an automatic compaction', async () => {
+    await say(await open(), 'Read the whole log, then remove both parts.');
+    assert.equal(existsSync(join(project, 'part2.txt')), false);
   });
 
   const titles = (await call<{ title: string }[]>('/session')).map(({ title }) => title);

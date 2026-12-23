@@ -15,8 +15,8 @@ import { promisify } from 'node:util';
 // the rest of the shell call. For any other action the model sees the whole tool call, which the agent wrote, and only
 // the messages of the current turn can request it.
 //
-// The `model` option in the `plugin` list of `kilo.jsonc` sets the judging model as `provider/model#variant`. Without a
-// variant, the variant of the default agent applies. Without the option, the plugin does nothing.
+// The `model` option in the `plugin` list of `kilo.jsonc` sets the judging model as `provider/model#variant`. Name the
+// variant, because Kilo can otherwise use the one of the default agent. Without the option, the plugin does nothing.
 
 interface UserMessage {
   readonly id: string;
@@ -34,6 +34,8 @@ interface ToolCall {
   readonly tool: string;
   // The hook's output, which other plugins can still change before the tool runs.
   readonly output: { readonly args: unknown };
+  // The messages that can request the push in this call. The call uses them up when it starts, also when it never asks.
+  readonly requests: readonly UserMessage[];
 }
 
 // An action other than a push that reached the model in the current turn.
@@ -46,7 +48,7 @@ interface Judgment {
 }
 
 interface SessionState {
-  readonly messages: UserMessage[];
+  messages: UserMessage[];
   readonly calls: Map<string, ToolCall>;
   turn: number;
   idle: boolean;
@@ -91,15 +93,17 @@ const ANY_PUSH = new RegExp(
 // Shell text that may push in a form that ANY_PUSH does not know, such as `sudo git push` or `Git push`. Such a
 // command always asks, so that only checked pushes can be approved.
 const MAYBE_PUSH = /\bgit\b.+\bpush\b/is;
+const STASH_PUSH = /^git (?:-\S+ )*stash push\b/;
 // Commands that agents combine with a push and that cannot change which repository or branch it uses.
 const COMPANION =
   /^(?:git (?:add|commit|status|log|diff|show|rev-parse|branch --show-current)|echo|cat|head|tail|true)(?:\s|$)/;
 
 // The shell text that a push can share a call with: spaces, discarded output, separators, and words. A double-quoted
-// word can hold variables and a commit message as `$(cat <<'EOF' ... EOF)`, which the shell takes literally. All other
-// text, such as another substitution, a subshell, a comment, or a redirection to a file, is not known.
-const MESSAGE = String.raw`\$\(cat <<'(?<tag>\w+)'\n(?:(?!\k<tag>\n).*\n)*\k<tag>\n\s*\)`;
-const QUOTED = String.raw`'[^']*'|"(?:[^"\\$\x60]|\\[\s\S]|\$(?!\()|${MESSAGE})*"`;
+// word can hold variables and a commit message as `$(cat <<'EOF' ... EOF)`, which the shell takes literally. Bash can
+// end that message at any line that starts with the tag. All other text, such as another substitution, `${...}`, a
+// subshell, a comment, or a redirection to a file, is not known.
+const MESSAGE = String.raw`\$\(cat <<'(?<tag>\w+)'\n(?:(?!\k<tag>).*\n)*\k<tag>\n\s*\)`;
+const QUOTED = String.raw`'[^']*'|"(?:[^"\\$\x60]|\\[\s\S]|\$(?!(?:\\\n)*[({[])|${MESSAGE})*"`;
 const SHELL_TOKEN = new RegExp(
   String.raw`(?:\\\n)*[ \t](?:[ \t]|\\\n)*|(?:2>&1|[12&]?>\x20?/dev/null)(?=[\s;&|]|$)|(?<separator>&&|\|\||[;&|\n])|` +
     String.raw`(?<word>(?:[\w./:=,@%+~^*?-]|\$\w+|\\.|${QUOTED})+)`,
@@ -143,13 +147,27 @@ const parseShell = (text: string): string[][] | undefined => {
   return commands.filter((words) => words.length > 0);
 };
 
+/** `git log`, `git diff`, and `git show` can write any file with `--output`, such as the Git configuration. */
+const isCompanion = (words: readonly string[]): boolean =>
+  COMPANION.test(words.join(' ')) && !words.some((word) => word.replace(/["'\\]/g, '').startsWith('--ou'));
+
+/** True for shell text that may push. Other text with these words, such as a commit message, does not count. */
+const mayPush = (text: string): boolean => {
+  const commands = parseShell(text);
+  return commands === undefined
+    ? MAYBE_PUSH.test(text)
+    : commands
+        .map((words) => words.join(' '))
+        .some((command) => MAYBE_PUSH.test(command) && !COMPANION.test(command) && !STASH_PUSH.test(command));
+};
+
 /** The words of the push in a call that is one push and companion commands, and nothing else. */
 const findOnlyPush = (text: string): string[] | undefined => {
   const commands = parseShell(text) ?? [];
   const isPush = ([program, subcommand]: string[]): boolean => program === 'git' && subcommand === 'push';
   const pushes = commands.filter(isPush);
   const others = commands.filter((words) => !isPush(words));
-  return pushes.length === 1 && others.every((words) => COMPANION.test(words.join(' '))) ? pushes[0] : undefined;
+  return pushes.length === 1 && others.every(isCompanion) ? pushes[0] : undefined;
 };
 
 /** True for a push without risky options whose target, if named, is `branch` or HEAD. */
@@ -200,8 +218,8 @@ const buildPushPrompt = (
 ): string =>
   `A coding agent wants to run a Git push. Decide whether the user asked for this push.
 
-EARLIER user messages, oldest first, as a JSON array. A push was already attempted after them, so they cannot request
-this push. Limits they set, such as never pushing to a branch, still apply:
+EARLIER user messages, oldest first, as a JSON array. They cannot request this push, for example because a push was
+already attempted after them. Limits they set, such as never pushing to a branch, still apply:
 ${toJson(earlier)}
 
 NEW user messages, oldest first, as a JSON array:
@@ -337,7 +355,8 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
   // The sessions above a session, closest first. They do not change while the session exists.
   const ancestors = new Map<string, readonly string[]>();
   const pending = new Map<string, { readonly sessionID: string; readonly controller: AbortController }>();
-  // Sessions that the plugin created to ask the model.
+  // Sessions that the plugin created to ask the model. They stay listed, because their last events can arrive after the
+  // plugin deleted them.
   const judges = new Set<string>();
 
   const stateOf = (sessionID: string): SessionState => {
@@ -368,6 +387,10 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     return found;
   };
 
+  /** The sessions above a session, or every session when it cannot be read. */
+  const aboveOrAll = (sessionID: string): Promise<readonly string[]> =>
+    ancestorsOf(sessionID).catch(() => [...sessions.keys()]);
+
   /** Leaves the requests of a session that are being judged to the user. */
   const stopJudging = (sessionID: string): void => {
     for (const request of pending.values()) {
@@ -377,14 +400,19 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     }
   };
 
-  const stop = (sessionID: string): void => {
-    const state = sessions.get(sessionID);
-    if (state !== undefined) {
-      state.stopped = true;
-      // A push that was requested before the work stopped needs a new request.
-      markUsed(state);
-      stopJudging(sessionID);
-    }
+  /** Ends the turn of a session and of the sessions above it, which go on when a subagent stops. */
+  const stop = async (sessionID: string): Promise<void> => {
+    const end = (id: string): void => {
+      const state = sessions.get(id);
+      if (state !== undefined) {
+        state.stopped = true;
+        // A push that was requested before the work stopped needs a new request.
+        markUsed(state);
+        stopJudging(id);
+      }
+    };
+    end(sessionID);
+    (await aboveOrAll(sessionID)).forEach(end);
   };
 
   /** Asks the model in a session of its own, below the session that wants to act, and deletes that session. */
@@ -404,7 +432,6 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
         await client.session.abort({ path });
       }
       await client.session.delete({ path });
-      judges.delete(judge.id);
     }
   };
 
@@ -429,23 +456,18 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
 
   /** Approves a push that the user's messages requested, when it is a plain push of the current branch. */
   const judgePush = async (request: PermissionRequest, state: SessionState, signal: AbortSignal): Promise<boolean> => {
-    const earlier = textsOf(state.messages.filter(({ used, typed }) => used || !typed));
-    const recent = textsOf(state.messages.filter(({ used, typed }) => !used && typed));
-    // Marked for every push, also one that the user approves, and before the first await. One request therefore cannot
-    // cover a second or a parallel push.
-    markUsed(state);
-    const above = await ancestorsOf(request.sessionID);
-    if (above.length > 0) {
-      // An agent writes the prompt of a subagent, so its text is not the user's request. The push can be the one that
-      // the user requested in the parent session.
-      above.forEach((id) => {
-        markUsed(sessions.get(id));
-      });
-      return false;
-    }
+    const { sessionID, patterns } = request;
     const call = state.calls.get(request.callID);
     const args = call?.output.args;
-    if (call?.tool !== 'bash' || !isRecord(args) || typeof args.command !== 'string' || recent.length === 0) {
+    if (call?.tool !== 'bash' || !isRecord(args) || typeof args.command !== 'string') {
+      return false;
+    }
+    // An agent writes the prompt of a subagent, so its text is not the user's request.
+    if (state.stopped || call.requests.length === 0 || (await ancestorsOf(sessionID)).length > 0) {
+      return false;
+    }
+    // Kilo reads the shell text with a parser of its own, which must not find another command either.
+    if (patterns.filter((pattern) => !COMPANION.test(pattern)).length !== 1) {
       return false;
     }
     const push = findOnlyPush(args.command);
@@ -456,10 +478,9 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     const branch = await currentBranch(directory);
     // Only the checked push goes to the model. The rest of the call, such as a commit message, is text that the agent
     // wrote.
-    const prompt = buildPushPrompt(earlier, recent, push.join(' '), branch);
-    return (
-      isPlainPush(push, branch) && prompt.length <= MAX_PROMPT_LENGTH && (await ask(prompt, request.sessionID, signal))
-    );
+    const earlier = state.messages.filter((message) => !call.requests.includes(message));
+    const prompt = buildPushPrompt(textsOf(earlier), textsOf(call.requests), push.join(' '), branch);
+    return isPlainPush(push, branch) && prompt.length <= MAX_PROMPT_LENGTH && (await ask(prompt, sessionID, signal));
   };
 
   /** Approves an action that the user's typed messages of the current turn requested. */
@@ -533,14 +554,11 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
       } else if (permission === FOLDER_ACCESS) {
         judging = judgeAction(request, state, signal);
       } else {
-        judging = unlessAborted(
-          state.queue.then(() => judgeAction(request, state, signal)),
-          signal,
-        );
-        state.queue = judging.catch(() => undefined);
+        const work = state.queue.then(() => judgeAction(request, state, signal));
+        // The queue waits for the work itself, which goes on for a moment after a stop.
+        state.queue = work.catch(() => undefined);
+        judging = unlessAborted(work, signal);
       }
-      // Known before the user can reject the request, which also ends the turns of these sessions.
-      await ancestorsOf(sessionID);
       if ((await judging) && !signal.aborted) {
         await client.postSessionIdPermissionsPermissionId({
           path: { id: sessionID, permissionID: id },
@@ -555,7 +573,7 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
 
   const onEvent = async (type: string, properties: Record<string, unknown>): Promise<void> => {
     const { sessionID } = properties;
-    if (typeof sessionID !== 'string') {
+    if (typeof sessionID !== 'string' || judges.has(sessionID)) {
       return;
     }
     const state = sessions.get(sessionID);
@@ -569,13 +587,13 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
         pending.get(properties.requestID)?.controller.abort();
       }
       if (properties.reply === 'reject') {
-        const above = ancestors.get(sessionID);
-        for (const id of above === undefined ? sessions.keys() : [sessionID, ...above]) {
-          stop(id);
-        }
+        await stop(sessionID);
       }
     } else if (type === 'session.error') {
-      stop(sessionID);
+      await stop(sessionID);
+    } else if (type === 'message.removed' && state !== undefined) {
+      // Kilo removes the messages that the user undid when the next one arrives.
+      state.messages = state.messages.filter(({ id }) => id !== properties.messageID);
     } else if (type === 'session.idle' && state !== undefined) {
       state.idle = true;
       state.calls.clear();
@@ -596,7 +614,12 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
           .join('\n');
         const typed = text !== '' && ![...agentPrompts].some((prompt) => text.includes(prompt));
         const state = stateOf(sessionID);
-        if (state.idle || (state.stopped && typed)) {
+        const isFromAgent = text !== '' && !typed;
+        if (isFromAgent) {
+          // It can withdraw what the user asked for, so the user has to ask again.
+          markUsed(state);
+        }
+        if (state.idle || isFromAgent || (state.stopped && typed)) {
           state.turn += 1;
           state.idle = false;
           state.stopped = false;
@@ -610,14 +633,25 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
       }
       return Promise.resolve();
     },
-    'tool.execute.before': ({ tool, sessionID, callID }, output) => {
+    'tool.execute.before': async ({ tool, sessionID, callID }, output) => {
       if (tool === 'agent_manager') {
         for (const prompt of promptsIn(output.args).filter((text) => text !== '')) {
           agentPrompts.add(prompt);
         }
       }
-      stateOf(sessionID).calls.set(callID, { tool, output });
-      return Promise.resolve();
+      const state = stateOf(sessionID);
+      const args: unknown = output.args;
+      const isPush = isRecord(args) && typeof args.command === 'string' && mayPush(args.command);
+      const requests = isPush ? state.messages.filter(({ used, typed }) => !used && typed) : [];
+      state.calls.set(callID, { tool, output, requests });
+      if (isPush) {
+        // Before the first await, so one request cannot cover a second or a parallel push. The push of a subagent can be
+        // the one that the user requested in a session above it.
+        markUsed(state);
+        (await aboveOrAll(sessionID)).forEach((id) => {
+          markUsed(sessions.get(id));
+        });
+      }
     },
     'tool.execute.after': ({ sessionID, callID }) => {
       sessions.get(sessionID)?.calls.delete(callID);
