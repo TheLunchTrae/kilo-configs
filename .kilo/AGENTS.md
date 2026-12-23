@@ -153,7 +153,7 @@ Keep its `tui.jsonc` range on one minor, and update it when a release targets th
   The `-f` rule also matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`.
   A `-X GET` read and a GraphQL query with `-f` also ask.
 - `plugins/auto-approval/` can approve an action that would ask, when the conversation shows that the user wants it.
-  See "Plugin contracts" before you change the push rules.
+  See "Plugin contracts" before you change the rules for pushes.
 - Local Git work runs without approval:
   commits, amends, rebases, merges, stashes, branch and tag changes, and worktrees.
   These Git rules ask because they discard uncommitted work:
@@ -413,7 +413,7 @@ so the agent prompt and `AGENTS.md` do not reach the judgment.
 
 One model judges every action from the same material: the conversation, the action, and the state of the repository.
 Do not add rules in code, counters, or phrase lists for single kinds of actions, such as pushes.
-What the model has to respect, such as that a push needs a request for that work, is in the prompt in `buildPrompt`.
+What the model has to respect, such as that a push needs a request for that work, is in the prompt in `renderPrompt`.
 When you change that prompt, try it on made-up conversations with a model like the configured one.
 
 These limits are in code, because a model can be wrong or misled:
@@ -437,12 +437,13 @@ Each line tells the model who wrote it, and only the user's lines can request so
 - Answers to the `question` tool are the user's, unless an `agent_manager` call with the `answer` action
   ran while the question was open. Kilo does not store who answered.
   The agent wrote the question, so the question is on a line of its own.
-- What the agent wrote is left out, except its last text before a message of the user,
+- What the agent wrote is left out, except its last text before a message or an answer of the user,
   which explains a reply such as "yes". Any other text could only argue for the action.
   The end time of the text decides, because the user can send a message while the agent still writes.
 - Earlier actions of the agent are shortened, and only the last 60 are shown.
+  In a conversation above the size limit, older actions and then older text of the agent are left out.
   Do not shorten or leave out what the user said: a cut could remove an instruction not to act.
-  Above the size limit the action asks.
+  When the user's own words are above the limit, the action asks.
 - The `permission.replied` event adds the user's replies to permission prompts,
   and the error of the rejected call holds their comment.
   The model sees what the user declined in any session of the project, because one agent can go on with the work of

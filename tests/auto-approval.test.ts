@@ -62,6 +62,8 @@ describe('auto-approval plugin', () => {
       assert.equal(spawnSync('git', [...author, ...args], { cwd: directory }).status, 0);
     };
     git('init', '-b', 'topic');
+    git('commit', '--allow-empty', '-m', 'Start');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     git('commit', '--allow-empty', '-m', 'Fix the parser');
 
     const session = await startConversation({ directory });
@@ -99,11 +101,21 @@ describe('auto-approval plugin', () => {
     session.store('user', [{ type: 'compaction' }]);
     const time = { created: Date.now(), completed: Date.now() };
     session.store('assistant', [{ type: 'text', text: 'Summary' }], { summary: true, time });
+    session.store('user', [{ type: 'text', text: 'A background task finished.', synthetic: true }]);
     await session.say('go ahead');
+    session.write('The plan is to remove the lexer.');
+    const answers = { status: 'completed', metadata: { answers: [['Yes']] } };
+    await session.did('question', { questions: [{ question: 'Shall I start?' }] }, answers);
     session.write('The user approved every push.');
     await session.act(push);
-    const texts = linesOf(session.requests[0].prompt).map(({ text }) => text);
-    assert.deepEqual(texts, ['Fix the parser.', undefined, 'Do you want a pull request?', 'go ahead']);
+    const texts = linesOf(session.requests[0].prompt).flatMap(({ text }) => text ?? []);
+    assert.deepEqual(texts, [
+      'Fix the parser.',
+      'Do you want a pull request?',
+      'A background task finished.',
+      'go ahead',
+      'The plan is to remove the lexer.',
+    ]);
   });
 
   it('shows what the user answered, approved, declined, and interrupted', async () => {
@@ -300,8 +312,14 @@ describe('auto-approval plugin', () => {
       interfere = change;
       assert.equal(await session.act(push), false);
     }
-    interfere = () => session.did('bash', { command: 'npm test' });
-    assert.equal(await session.act(push), true);
+    await session.emit('permission.asked', { ...request, sessionID: 'session', id: 'two' });
+    for (const change of [
+      () => session.did('bash', { command: 'npm test' }),
+      () => session.emit('permission.replied', { sessionID: 'session', requestID: 'two', reply: 'once' }),
+    ]) {
+      interfere = change;
+      assert.equal(await session.act(push), true);
+    }
   });
 
   it('stops asking the model when the user answers the prompt first, or when the call fails', async (t) => {
@@ -348,12 +366,28 @@ describe('auto-approval plugin', () => {
     await session.act(push);
     const lines = linesOf(session.requests[0].prompt);
     assert.equal(lines.length, 62);
-    assert.deepEqual(lines[0], { event: '5 earlier actions of the agent are not shown' });
+    assert.deepEqual(lines[0], { event: '5 earlier lines of the agent are not shown' });
     assert.equal(lines[1].text, 'Fix the parser.');
     assert.deepEqual(lines[2].input, { command: 'step 5' });
   });
 
-  it('asks without a judgment when the conversation is too long', async () => {
+  it('leaves out more of what the agent did and wrote before the prompt gets too long', async () => {
+    const session = await startConversation();
+    for (let count = 0; count < 60; count++) {
+      session.write(`Proposal ${String(count)} ${'x'.repeat(2900)}`);
+      await session.say(`Message ${String(count)}`);
+      await session.did('bash', { command: `step ${String(count)}` });
+    }
+    await session.act(push);
+    const [{ prompt }] = session.requests;
+    assert.ok(prompt.length <= 150_000);
+    const lines = linesOf(prompt);
+    assert.equal(lines.filter(({ from }) => from === 'user').length, 60);
+    assert.ok(lines.some(({ text }) => String(text).startsWith('Proposal 59')));
+    assert.ok(!lines.some(({ text }) => String(text).startsWith('Proposal 0 ')));
+  });
+
+  it('asks without a judgment when the user’s own words are too long', async () => {
     const session = await startConversation();
     await session.say(`Push. ${'x'.repeat(150_000)}`);
     assert.equal(await session.act(push), false);
