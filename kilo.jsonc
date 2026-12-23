@@ -1,5 +1,6 @@
 {
   "$schema": "https://app.kilo.ai/config.json",
+  "plugin": [["./plugins/auto-approval", { "model": "anthropic/claude-sonnet-5-6#medium" }]],
   "shell": "C:/Program Files/Git/bin/bash.exe",
   "disabled_providers": ["opencode"],
   "model": "anthropic/claude-opus-5-6",

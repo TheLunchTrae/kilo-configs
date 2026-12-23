@@ -152,6 +152,8 @@ Keep its `tui.jsonc` range on one minor, and update it when a release targets th
   `gh api` asks again for `-X`, `--method`, `-f`, `-F`, and `--input`.
   The `-f` rule also matches `--field`, `--raw-field`, and `-f` inside a path such as `contents/my-feature.md`.
   A `-X GET` read and a GraphQL query with `-f` also ask.
+- `plugins/auto-approval/` can approve an action that would ask, when the user's messages requested it.
+  See "Plugin contracts" before you change the push rules.
 - Local Git work runs without approval:
   commits, amends, rebases, merges, stashes, branch and tag changes, and worktrees.
   These Git rules ask because they discard uncommitted work:
@@ -400,6 +402,81 @@ Custom CA settings such as `cafile` are not read.
 Shared logic lives in `extensions/plugin-cache/`
 because the loader calls every function export of a `plugins/` file as a plugin.
 The implementation matches the opencode-configs copy except for the cache path and product names.
+
+`plugins/auto-approval/` answers a permission prompt for the user when their own messages asked for the action.
+It has its own folder, so Kilo does not discover it: its options must come from the `plugin` list in `kilo.jsonc`.
+Kilo has no hook that runs before a prompt, so the plugin reads the `permission.asked` event and replies `once`.
+The prompt therefore shows until the model answers, and the user can answer it first.
+Kilo handles denied actions itself, and the plugin never replies `reject` or `always`.
+Kilo has no model call for plugins, so the plugin asks in a session of its own below the current one and deletes it.
+That session gets no tools, and `experimental.chat.system.transform` replaces its system prompt,
+so the agent prompt and `AGENTS.md` do not reach the judgment.
+Keep the judgment of the messages in that model, not in phrase lists.
+Keep the limits in code, because a model can be wrong or misled.
+An error, a timeout, an unclear answer, or a message that arrives during a judgment keeps the prompt.
+Do not shorten the history: a cut could remove an instruction not to act. Above the size limit the action asks.
+Agents write the prompts of subagent sessions, so those sessions always ask.
+Text that an `agent_manager` call sent can set limits but cannot request an action.
+It can also withdraw a request, so it starts a new turn and uses up the messages for a push.
+The plugin knows it by comparing messages with the prompts of such calls,
+so a user message that contains one of these prompts requests nothing until Kilo restarts.
+Synthetic message text is ignored.
+
+A `git push` has stricter limits than other actions.
+The model sees the messages, the push, and the branch.
+Do not send the rest of the shell call: an agent writes commit messages and other text in it.
+Only one plain push of the current branch or `HEAD` from the session directory can be approved,
+with commit and output commands around it.
+Forced, deleting, mirroring, tag, `src:dst`, URL, and hook-skipping pushes always ask,
+and so does a push combined with any other command.
+Permission patterns leave out `cd`, assignments, and the `workdir` argument, list a repeated command once,
+and replace some characters, so the plugin takes the full shell call from `tool.execute.before` and splits it itself.
+It knows only the shell syntax that such calls need. Any other syntax asks, so do not make it skip unknown text.
+Bash reads some text in quotes in surprising ways, so compare a change to the parser with Bash itself.
+The patterns must also hold exactly one command that is not a commit or output command.
+Any push that the plugin recognizes uses up the messages before it when it starts:
+one that the user approves by hand, one that a subagent runs,
+and one that no permission rule matches, such as `timeout 60 git push`.
+It does not recognize a push inside a script or a Git alias.
+Other text that contains `git` before `push`, such as a search for `git push`, can count as a push.
+Later push judgments see used messages only as limits.
+A push asks when the messages changed after its call started, because a new message can withdraw the request.
+Shell text with `git` before `push` that the push pattern does not know, such as `sudo git push` or `Git push`,
+always asks, so no push reaches the judgment for other actions.
+This also catches other commands with those two words, such as `git stash push`.
+
+For any other action the model must see the whole tool call, which the agent wrote,
+so its instructions tell it to treat that text as data. This path has fewer limits in code:
+
+- Only typed messages of the current turn can request an action. Earlier messages only set limits.
+  A turn starts with the first message after the session went idle, or after the turn was stopped.
+- A message that the user sends during the work joins the turn.
+  Kilo reports idle before it starts on such a message and runs no hook then,
+  so the plugin reads which message the agent answers.
+  After an automatic compaction, the agent answers a message that Kilo wrote, which the plugin knows by its metadata.
+  Work on any other message that no hook reported asks. Examples are a plan follow-up,
+  and a new message that Kilo repeats because it did not fit before the compaction.
+- A rejection, an interruption, or a failure stops the turn, also when Kilo lets the agent go on after feedback.
+  In a subagent session, these also stop the turns of the sessions above it, which go on without the subagent.
+  They use up the messages for a push as well.
+- The model judges the same action once in a turn, except approved folder access, which covers one call only.
+  Actions are judged one at a time, so the model sees which earlier judged ones it or the user approved.
+  Folder access is judged in parallel.
+  Each turn has a limit for the number of judgments, with a separate one for folder access.
+
+Known limits:
+
+- Messages are kept in memory only, so a restart or a fork loses the limits that earlier messages set.
+- Pasted text and the text of commands count as the user's message.
+- Git configuration, hooks, and the checked-out branch decide what a plain push does,
+  and agents can change them without a prompt. The plugin checks the branch again only just before it approves.
+- An agent can answer a prompt through the Kilo server if it can reach it.
+
+`kilo run` answers prompts itself, so the plugin has no effect there. `doom_loop` requests name no call and always ask.
+A malformed model fails the plugin at startup, which only the Kilo log shows.
+`tests/auto-approval.native.ts` uses a mock model, so it does not show how well a real model judges messages.
+The rules follow the `opencode-configs` plugin, but the two share no code, because the plugin interfaces differ.
+Change the rules in both together.
 
 The config panel lives in `extensions/session-tools/` with shared UI helpers outside auto-discovered plugin directories.
 Its TUI-only entrypoint is registered in `tui.jsonc` and stays outside server plugin auto-discovery.
