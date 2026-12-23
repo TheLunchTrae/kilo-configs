@@ -244,16 +244,21 @@ describe('auto-approval plugin', () => {
     assert.ok(linesOf(session.requests[1].prompt).every(({ comment }) => comment === undefined));
   });
 
-  it('shortens a long request that the user replied to', async () => {
+  it('shortens long commands, but shows each one that a request names and how a command ends', async () => {
     const session = await startConversation({ answer: 'no' });
     await session.say('Tidy the project.');
-    const call = await session.begin('bash', { command: 'cat' });
-    await call.ask('bash', [`cat ${'x'.repeat(200_000)}`]);
+    const commit = `git commit -m '${'x'.repeat(200_000)}'`;
+    const call = await session.begin('bash', { command: `${commit} && git push` });
+    await call.ask('bash', [...Array.from({ length: 6 }, () => commit), 'git push']);
     await session.reply('reject');
     await call.end();
     await session.act(push);
-    const declined = linesOf(session.requests.at(-1)?.prompt ?? '').find((line) => line.declined !== undefined);
-    assert.ok(JSON.stringify(declined).length < 2000);
+    const lines = linesOf(session.requests.at(-1)?.prompt ?? '');
+    assert.ok(JSON.stringify(lines).length < 4000);
+    const { patterns } = lines.find(({ declined }) => declined !== undefined)?.declined as { patterns: string[] };
+    assert.deepEqual([patterns.length, patterns.at(-1)], [7, 'git push']);
+    const { command } = lines.find(({ action }) => action !== undefined)?.input as { command: string };
+    assert.match(command, /^git commit .* \[\d+ more characters\] .* && git push$/);
   });
 
   it('remembers the user’s messages and replies when Kilo starts the plugin again', async () => {

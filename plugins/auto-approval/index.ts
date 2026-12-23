@@ -115,8 +115,13 @@ const toJson = (value: unknown): string =>
     (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 
-const shorten = (text: string, limit: number): string =>
-  text.length <= limit ? text : `${text.slice(0, limit)} [${String(text.length - limit)} more characters]`;
+/** Leaves out the middle of a long text. A push often follows a long commit message in the same command. */
+const shorten = (text: string, limit: number): string => {
+  const half = limit / 2;
+  return text.length <= limit
+    ? text
+    : `${text.slice(0, half)} [${String(text.length - limit)} more characters] ${text.slice(-half)}`;
+};
 
 /** A tool input for the list of earlier actions, where long text is shortened. */
 const brief = (value: unknown): unknown => {
@@ -524,7 +529,7 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     }
     const { sessionID, callID, permission, patterns } = entry.request;
     // The agent wrote the patterns, which can hold a long command.
-    const request = brief({ permission, patterns });
+    const request = { permission, patterns: patterns.map((pattern) => shorten(pattern, 300)) };
     replies.push({ time: Date.now(), sessionID, call: `${sessionID}/${callID}`, approved: isApproved, request });
     // What the user declined always stays.
     const approvals = replies.filter((reply) => reply.approved);
