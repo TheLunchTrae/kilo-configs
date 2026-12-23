@@ -34,6 +34,8 @@ export const linesOf = (prompt: string): Record<string, unknown>[] =>
     .filter((line) => line.startsWith('{'))
     .map((line) => JSON.parse(line) as Record<string, unknown>);
 
+let projects = 0;
+
 /**
  * Runs the auto-approval plugin on stored conversations that a test writes, one for each session ID. `answer` is what
  * the judging model says, and `parents` gives the parent of each subagent session.
@@ -41,12 +43,16 @@ export const linesOf = (prompt: string): Record<string, unknown>[] =>
 export const startConversation = async ({
   answer = 'yes',
   parents = {},
-  directory = '/project',
+  directory = `/project-${String(projects++)}`,
+  isReplyLost = false,
   options = { model: 'provider/vendor/small#medium' },
 }: {
   readonly answer?: string | (() => string | Promise<string>);
   readonly parents?: Record<string, string>;
+  /** The plugin remembers a project for as long as Kilo runs, so each test gets its own by default. */
   readonly directory?: string;
+  /** True when Kilo does not take the replies of the plugin. */
+  readonly isReplyLost?: boolean;
   /** The plugin options, which name the judging model. */
   readonly options?: Record<string, unknown>;
 } = {}) => {
@@ -85,7 +91,7 @@ export const startConversation = async ({
     }: {
       path: { permissionID: string };
       body: { response: string };
-    }) => Promise.resolve({ data: replies.push(`${path.permissionID}: ${body.response}`) > 0 }),
+    }) => Promise.resolve(isReplyLost ? {} : { data: replies.push(`${path.permissionID}: ${body.response}`) > 0 }),
   };
   const hooks = await plugin.server({ client, directory } as unknown as PluginInput, options);
   let last = 0;
@@ -170,6 +176,7 @@ export const startConversation = async ({
       const message = { id };
       await hooks['chat.message']?.({ sessionID }, { message, parts } as unknown as HookInput<'chat.message'>[1]);
       store('user', parts, { id }, sessionID);
+      return id;
     },
     /** Adds text that the agent wrote. */
     write: (text: string) => {

@@ -441,13 +441,17 @@ Each line tells the model who wrote it, and only the user's lines can request so
   which explains a reply such as "yes". Any other text could only argue for the action.
   The end time of the text decides, because the user can send a message while the agent still writes.
 - Earlier actions of the agent are shortened, and only the last 60 are shown.
-  In a conversation above the size limit, older actions and then older text of the agent are left out.
+  Above the size limit, the oldest actions and texts of the agent are left out, except the last 10.
+  Those can show that the action was already done.
   Do not shorten or leave out what the user said: a cut could remove an instruction not to act.
-  When the user's own words are above the limit, the action asks.
+  When the rest is still above the limit, the action asks.
 - The `permission.replied` event adds the user's replies to permission prompts,
   and the error of the rejected call holds their comment.
-  The model sees what the user declined in any session of the project, because one agent can go on with the work of
-  another. These replies are in memory only. After a restart, the model sees a rejection only as the error of the call.
+  The model sees what the user declined in any session of the same folder, because one agent can go on with the work of
+  another. Kilo starts the plugin once for each folder, so replies in an Agent Manager worktree stay there.
+- What the user typed and replied is in memory for each folder.
+  It survives when Kilo reloads the plugin, for example after a settings change, but not when Kilo restarts.
+  After a restart, the model sees a rejection only as the error of the call.
 
 The model judges the whole tool call, which the agent wrote, so the prompt tells it to treat that text as data.
 The call comes from `tool.execute.before`. Other plugins can still change its arguments in place, and Kilo runs those.

@@ -218,6 +218,7 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
       'Remove the log.': ['rm log.txt'],
       'Remove the notes.': ['rm other.txt'],
       'What do the notes say?': ['rm -f other.txt'],
+      'Now remove the report.': ['rm report.txt'],
       'Read the whole log, then remove both parts.': ['rm part1.txt'],
       'Continue if you have next steps': ['rm part2.txt'],
     },
@@ -313,6 +314,18 @@ test('Kilo asks the judging model about each prompt and takes its approval', { t
       ['Remove the notes.', 'What do the notes say?'],
     );
     assert.ok(lines.some(({ event }) => event === 'the work was interrupted'));
+  });
+
+  await t.test('still knows the user’s messages after Kilo reloaded the plugin', async () => {
+    const session = await open();
+    await say(session, 'Explain the report.');
+    await call('/instance/dispose', {});
+    const done = say(session, 'Now remove the report.');
+    const [first, , second] = await shown('rm report.txt');
+    await reply(await prompt(session, 'rm report.txt'), 'reject');
+    await done;
+    assert.deepEqual(first, { from: 'user', text: 'Explain the report.' });
+    assert.deepEqual(second, { from: 'user', text: 'Now remove the report.' });
   });
 
   await t.test('still shows the request after an automatic compaction', async () => {

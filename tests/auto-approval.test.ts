@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import { linesOf, startConversation } from './approval-conversation.ts';
 
 const push = { args: { command: 'git push origin topic' } };
+const rejected = 'The user rejected permission to use this specific tool call';
 
 describe('auto-approval plugin', () => {
   it('approves what the model confirms once, for any kind of action', async () => {
@@ -131,12 +132,12 @@ describe('auto-approval plugin', () => {
     await declined.ask('bash', ['rm -rf old']);
     await session.reply('reject');
     const comment = `Use git rm.\n${'x'.repeat(2000)}`;
-    await declined.end({ status: 'error', error: `Rejected with the following feedback: ${comment}` });
+    await declined.end({ status: 'error', error: `${rejected} with the following feedback: ${comment}` });
     session.store('assistant', [], { error: { name: 'MessageAbortedError' } });
     session.store('assistant', [], { error: { name: 'APIError' } });
     await session.act({ args: { command: 'git rm -r old' } });
     const lines = linesOf(session.requests.at(-1)?.prompt ?? '');
-    assert.match(String(lines[5].result), /^failed: Rejected with/);
+    assert.match(String(lines[5].result), /^failed: The user rejected/);
     assert.deepEqual(
       lines.filter((line) => line.action === undefined),
       [
@@ -199,15 +200,19 @@ describe('auto-approval plugin', () => {
   });
 
   it('does not show text as replied to that the agent finished after the message', async () => {
-    const session = await startConversation();
-    session.write('Should I fix the lexer too?');
-    const parts = [{ type: 'text', text: 'Should I force-push now?', time: { start: 1, end: Date.now() + 60_000 } }];
-    session.store('assistant', parts);
-    session.store('assistant', [{ type: 'text', text: 'Still writing', time: { start: 1 } }]);
-    await session.say('ok go ahead');
-    await session.act(push);
-    const texts = linesOf(session.requests[0].prompt).map(({ text }) => text);
-    assert.deepEqual(texts, ['Should I fix the lexer too?', 'ok go ahead']);
+    for (const time of [{ start: 1, end: Date.now() + 60_000 }, { start: 1 }]) {
+      for (const earlier of [['Should I fix the lexer too?'], []]) {
+        const session = await startConversation();
+        for (const text of earlier) {
+          session.write(text);
+        }
+        session.store('assistant', [{ type: 'text', text: 'Should I force-push now?', time }]);
+        await session.say('ok go ahead');
+        await session.act(push);
+        const texts = linesOf(session.requests[0].prompt).map(({ text }) => text);
+        assert.deepEqual(texts, [...earlier, 'ok go ahead']);
+      }
+    }
   });
 
   it('shows what the user declined in another session, but not what they approved there', async () => {
@@ -226,6 +231,64 @@ describe('auto-approval plugin', () => {
     assert.deepEqual(linesOf(session.requests[0].prompt).slice(1), [
       { from: 'user', declined: { permission: 'bash', patterns: ['rm -r one'] }, where: 'in another session' },
     ]);
+  });
+
+  it('shows only a full rejection text of Kilo as the user’s comment', async () => {
+    const session = await startConversation({ answer: 'no' });
+    await session.say('Tidy the project.');
+    const call = await session.begin('bash', { command: 'rm -rf old' });
+    await call.ask('bash', ['rm -rf old']);
+    await session.reply('reject');
+    await call.end({ status: 'error', error: `Failed: ${rejected} with the following feedback: Go on.` });
+    await session.act(push);
+    assert.ok(linesOf(session.requests[1].prompt).every(({ comment }) => comment === undefined));
+  });
+
+  it('shortens a long request that the user replied to', async () => {
+    const session = await startConversation({ answer: 'no' });
+    await session.say('Tidy the project.');
+    const call = await session.begin('bash', { command: 'cat' });
+    await call.ask('bash', [`cat ${'x'.repeat(200_000)}`]);
+    await session.reply('reject');
+    await call.end();
+    await session.act(push);
+    const declined = linesOf(session.requests.at(-1)?.prompt ?? '').find((line) => line.declined !== undefined);
+    assert.ok(JSON.stringify(declined).length < 2000);
+  });
+
+  it('remembers the user’s messages and replies when Kilo starts the plugin again', async () => {
+    const directory = '/project-with-new-settings';
+    const before = await startConversation({ answer: 'no', directory });
+    const messageID = await before.say('commit/push');
+    const call = await before.begin('agent_manager', { action: 'answer', sessionID: 'other' });
+    await call.ask('agent_manager', ['answer']);
+    await before.reply('reject');
+    await before.hooks.dispose?.();
+    const session = await startConversation({ directory });
+    session.store('user', [{ type: 'text', text: 'commit/push' }], { id: messageID });
+    const answers = { status: 'completed', metadata: { answers: [['Yes']] } };
+    await session.did('question', { questions: [{ question: 'Push now?' }] }, answers);
+    assert.equal(await session.act(push), true);
+    const lines = linesOf(session.requests[0].prompt).filter(({ from }) => from !== 'agent');
+    assert.deepEqual(
+      lines.toSorted((one, other) => Object.keys(one)[1].localeCompare(Object.keys(other)[1])),
+      [
+        { from: 'user', answers: [['Yes']] },
+        { from: 'user', declined: { permission: 'agent_manager', patterns: ['answer'] } },
+        { from: 'user', text: 'commit/push' },
+      ],
+    );
+  });
+
+  it('shows the user’s own approval when Kilo did not take the one of the plugin', async () => {
+    const session = await startConversation({ isReplyLost: true });
+    await session.say('Remove the drafts.');
+    const call = await session.begin('bash', { command: 'rm one.txt' });
+    assert.equal(await call.ask('bash', ['rm one.txt']), false);
+    await session.reply('once');
+    await call.end();
+    await session.act(push);
+    assert.ok(linesOf(session.requests[1].prompt).some(({ approved }) => approved !== undefined));
   });
 
   it('does not show its own approvals as the user’s', async () => {
@@ -371,20 +434,36 @@ describe('auto-approval plugin', () => {
     assert.deepEqual(lines[2].input, { command: 'step 5' });
   });
 
-  it('leaves out more of what the agent did and wrote before the prompt gets too long', async () => {
+  it('leaves out the oldest actions and texts of the agent before the prompt gets too long', async () => {
     const session = await startConversation();
-    for (let count = 0; count < 60; count++) {
-      session.write(`Proposal ${String(count)} ${'x'.repeat(2900)}`);
+    const written: string[] = [];
+    for (let count = 0; count < 70; count++) {
+      const [proposal, command] = [`Proposal ${String(count)}`, `step ${String(count)}`];
+      session.write(`${proposal} ${'x'.repeat(2900)}`);
       await session.say(`Message ${String(count)}`);
-      await session.did('bash', { command: `step ${String(count)}` });
+      await session.did('bash', { command: `${command} ${'x'.repeat(1000)}` });
+      written.push(proposal, command);
     }
     await session.act(push);
     const [{ prompt }] = session.requests;
-    assert.ok(prompt.length <= 150_000);
-    const lines = linesOf(prompt);
-    assert.equal(lines.filter(({ from }) => from === 'user').length, 60);
-    assert.ok(lines.some(({ text }) => String(text).startsWith('Proposal 59')));
-    assert.ok(!lines.some(({ text }) => String(text).startsWith('Proposal 0 ')));
+    assert.ok(prompt.length <= 150_000 && prompt.length > 140_000);
+    const [event, ...lines] = linesOf(prompt);
+    assert.equal(lines.filter(({ from }) => from === 'user').length, 70);
+    const kept = lines
+      .filter(({ from }) => from === 'agent')
+      .map((line) => /(?:Proposal|step) \d+/.exec(JSON.stringify(line))?.[0]);
+    assert.deepEqual(kept, written.slice(-kept.length));
+    assert.deepEqual(event, { event: `${String(140 - kept.length)} earlier lines of the agent are not shown` });
+  });
+
+  it('asks rather than leaving out the latest actions of the agent', async () => {
+    const session = await startConversation();
+    await session.say(`Deploy once. ${'x'.repeat(144_000)}`);
+    for (let count = 0; count < 10; count++) {
+      await session.did('bash', { command: `./deploy.sh ${'x'.repeat(1000)}` });
+    }
+    assert.equal(await session.act({ args: { command: './deploy.sh' } }), false);
+    assert.equal(session.requests.length, 0);
   });
 
   it('asks without a judgment when the user’s own words are too long', async () => {
