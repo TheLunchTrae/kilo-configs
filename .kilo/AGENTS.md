@@ -433,11 +433,14 @@ Permission patterns leave out `cd`, assignments, and the `workdir` argument, lis
 and replace some characters, so the plugin takes the full shell call from `tool.execute.before` and splits it itself.
 It knows only the shell syntax that such calls need. Any other syntax asks, so do not make it skip unknown text.
 Bash reads some text in quotes in surprising ways, so compare a change to the parser with Bash itself.
-The patterns must not name another command either.
-Any push uses up the messages before it when it starts: one that the user approves by hand, one that a subagent runs,
+The patterns must also hold exactly one command that is not a commit or output command.
+Any push that the plugin recognizes uses up the messages before it when it starts:
+one that the user approves by hand, one that a subagent runs,
 and one that no permission rule matches, such as `timeout 60 git push`.
-Shell text that the plugin cannot split counts as a push when it contains `git` before `push`.
+It does not recognize a push inside a script or a Git alias.
+Other text that contains `git` before `push`, such as a search for `git push`, can count as a push.
 Later push judgments see used messages only as limits.
+A push asks when the messages changed after its call started, because a new message can withdraw the request.
 Shell text with `git` before `push` that the push pattern does not know, such as `sudo git push` or `Git push`,
 always asks, so no push reaches the judgment for other actions.
 This also catches other commands with those two words, such as `git stash push`.
@@ -457,7 +460,8 @@ so its instructions tell it to treat that text as data. This path has fewer limi
   In a subagent session, these also stop the turns of the sessions above it, which go on without the subagent.
   They use up the messages for a push as well.
 - The model judges the same action once in a turn, except approved folder access, which covers one call only.
-  Actions are judged one at a time, so the model sees the earlier outcomes. Folder access is judged in parallel.
+  Actions are judged one at a time, so the model sees which earlier ones it or the user approved.
+  Folder access is judged in parallel.
   Each turn has a limit for the number of judgments, with a separate one for folder access.
 
 Known limits:

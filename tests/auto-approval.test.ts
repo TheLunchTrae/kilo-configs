@@ -24,6 +24,8 @@ interface Call {
   readonly patterns: string[];
   readonly sessionID?: string;
   readonly callID?: string;
+  /** Happens after the call starts and before it asks for the permission. */
+  readonly meanwhile?: () => Promise<unknown>;
 }
 
 interface Part {
@@ -107,6 +109,7 @@ const setup = async (
     const { tool = 'bash', args, patterns, sessionID = 'session' } = options;
     const { permission = tool, callID = unique('call'), id = unique('request') } = options;
     await hooks['tool.execute.before']?.({ tool, sessionID, callID }, { args });
+    await options.meanwhile?.();
     await emit('permission.asked', {
       id,
       sessionID,
@@ -387,7 +390,35 @@ describe('auto-approval plugin', () => {
         await emit(type, { reply: 'reject' });
         assert.equal(await shell('git push'), false, type);
         assert.equal(requests.length, 0, type);
+        await say('commit/push');
+        await emit(type, { reply: 'reject' });
+        await say('What next?');
+        await shell('git push');
+        assert.match(requests[0].prompt, /NEW user messages.*\n\["What next\?"\]\n/, type);
       }
+    });
+
+    it('asks when the messages change after the call started', async () => {
+      const { say, emit, shell, requests } = await setup();
+      const stop = () => emit('session.error', { error: { name: 'MessageAbortedError' } });
+      for (const change of [
+        () => say('Wait, do not push yet.', { queued: true }),
+        (messageID: string) => emit('message.removed', { messageID }),
+        stop,
+        () => stop().then(() => say('What next?')),
+      ]) {
+        const messageID = await say('commit/push');
+        assert.equal(await shell('git push', { meanwhile: () => change(messageID) }), false);
+      }
+      assert.equal(requests.length, 0);
+    });
+
+    it('counts a request as used when a tool pushes without showing it first', async () => {
+      const { say, act, shell, requests } = await setup();
+      await say('commit/push');
+      await act({ tool: 'skill', args: { name: 'release' }, permission: 'bash', patterns: ['git push'] });
+      assert.equal(await shell('git push'), false);
+      assert.equal(requests.length, 0);
     });
 
     it('keeps a request through commands that are not pushes', async () => {
@@ -485,6 +516,10 @@ describe('auto-approval plugin', () => {
         ['echo "$\\\n(cd other)" && git push'],
         ['git log -1 --format=x --output=.git/config && git push'],
         [String.raw`git diff "--out"put .git/config; git push`],
+        ['git log -1 $UNSET--output=.git/config && git push'],
+        ['git show "--$UNSET"output=.git/config && git push'],
+        ['git log "--out\\\nput=.git/config" && git push'],
+        ['git diff ?-output=* && git push'],
         ['git push', '../other'],
       ]) {
         const { say, shell, requests } = await setup();
@@ -648,7 +683,16 @@ describe('auto-approval plugin', () => {
       await idle();
       await say('Open another PR.');
       assert.equal(await shell(create), true);
-      assert.match(requests[2].prompt, /left to the user:\n\[\]\n/);
+      assert.match(requests[2].prompt, /approved the action:\n\[\]\n/);
+    });
+
+    it('tells the model about an action that the user approved', async () => {
+      const { say, act, emit, shell, requests } = await setup('no');
+      await say('Open a PR.');
+      await act({ id: 'first', args: { command: create }, patterns: [create] });
+      await emit('permission.replied', { requestID: 'first', reply: 'once' });
+      await shell('gh pr create --title Parser');
+      assert.match(requests[1].prompt, /"gh pr create --fill".*"approved":true\}\]\n/);
     });
 
     it('waits for a running judgment after the user answers a prompt behind it', async () => {
@@ -666,6 +710,7 @@ describe('auto-approval plugin', () => {
       assert.equal(requests.length, 1);
       settle('yes');
       assert.deepEqual(await Promise.all(calls), [true, false, true]);
+      assert.equal(requests.length, 2);
       assert.match(requests[1].prompt, /"rm -f a\.tmp".*"approved":true\}\]\n/);
     });
 
@@ -787,9 +832,9 @@ describe('auto-approval plugin', () => {
       }
       assert.deepEqual(results, [true, false, false]);
       assert.equal(requests.length, 2);
-      assert.match(requests[1].prompt, /left to the user:\n\[\]\n/);
+      assert.match(requests[1].prompt, /approved the action:\n\[\]\n/);
       await shell(create);
-      assert.match(requests[2].prompt, /left to the user:\n\[\{"action":\{"tool":"read".*"approved":false\}\]\n/);
+      assert.match(requests[2].prompt, /approved the action:\n\[\{"action":\{"tool":"read".*"approved":false\}\]\n/);
     });
 
     it('has its own limit for one turn', async () => {
