@@ -468,7 +468,8 @@ Known limits:
 
 - Messages are kept in memory only, so a restart or a fork loses the limits that earlier messages set.
 - Pasted text and the text of commands count as the user's message.
-- Git configuration and hooks can change what a plain push does, and agents can change both without a prompt.
+- Git configuration, hooks, and the checked-out branch decide what a plain push does,
+  and agents can change them without a prompt. The plugin checks the branch again only just before it approves.
 - An agent can answer a prompt through the Kilo server if it can reach it.
 
 `kilo run` answers prompts itself, so the plugin has no effect there. `doom_loop` requests name no call and always ask.

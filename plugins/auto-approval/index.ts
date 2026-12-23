@@ -509,7 +509,13 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     // wrote.
     const earlier = state.messages.filter((message) => !call.requests.includes(message));
     const prompt = buildPushPrompt(textsOf(earlier), textsOf(call.requests), push.join(' '), branch);
-    return isPlainPush(push, branch) && prompt.length <= MAX_PROMPT_LENGTH && (await ask(prompt, sessionID, signal));
+    return (
+      isPlainPush(push, branch) &&
+      prompt.length <= MAX_PROMPT_LENGTH &&
+      (await ask(prompt, sessionID, signal)) &&
+      // A parallel call can have changed it during the judgment.
+      (await currentBranch(directory)) === branch
+    );
   };
 
   /** Approves an action that the user's typed messages of the current turn requested. */

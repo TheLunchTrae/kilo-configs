@@ -458,6 +458,22 @@ describe('auto-approval plugin', () => {
       }
     });
 
+    it('asks when the branch changes during the judgment', async (t) => {
+      const checkOut = (branch: string) => {
+        assert.equal(spawnSync('git', ['symbolic-ref', 'HEAD', `refs/heads/${branch}`], { cwd: directory }).status, 0);
+      };
+      t.after(() => {
+        checkOut('topic');
+      });
+      const { say, shell, requests } = await setup(() => {
+        checkOut('main');
+        return 'yes';
+      });
+      await say('commit/push');
+      assert.equal(await shell('git push origin HEAD'), false);
+      assert.equal(requests.length, 1);
+    });
+
     it('never asks the model about other pushes', async () => {
       for (const command of [
         'git push --force',
