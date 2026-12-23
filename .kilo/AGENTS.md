@@ -460,7 +460,7 @@ so its instructions tell it to treat that text as data. This path has fewer limi
   In a subagent session, these also stop the turns of the sessions above it, which go on without the subagent.
   They use up the messages for a push as well.
 - The model judges the same action once in a turn, except approved folder access, which covers one call only.
-  Actions are judged one at a time, so the model sees which earlier ones it or the user approved.
+  Actions are judged one at a time, so the model sees which earlier judged ones it or the user approved.
   Folder access is judged in parallel.
   Each turn has a limit for the number of judgments, with a separate one for folder access.
 

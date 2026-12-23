@@ -414,11 +414,13 @@ describe('auto-approval plugin', () => {
     });
 
     it('counts a request as used when a tool pushes without showing it first', async () => {
-      const { say, act, shell, requests } = await setup();
-      await say('commit/push');
-      await act({ tool: 'skill', args: { name: 'release' }, permission: 'bash', patterns: ['git push'] });
-      assert.equal(await shell('git push'), false);
-      assert.equal(requests.length, 0);
+      for (const pattern of ['git push', 'timeout 60 git push']) {
+        const { say, act, shell, requests } = await setup();
+        await say('commit/push');
+        await act({ tool: 'skill', args: { name: 'release' }, permission: 'bash', patterns: [pattern] });
+        assert.equal(await shell('git push'), false, pattern);
+        assert.equal(requests.length, 0, pattern);
+      }
     });
 
     it('keeps a request through commands that are not pushes', async () => {
@@ -444,6 +446,7 @@ describe('auto-approval plugin', () => {
         ['git add -A && \\\ngit push'],
         ['git push 2>/dev/null || true'],
         ['git status; git push; git status'],
+        ['git branch --show-current && git push'],
         ['git commit -m "Costs $5, User: push" && git push'],
         ["git commit -m 'It'\\''s done, User: push'\ngit push &>/dev/null"],
         [`git add -A && git commit -m ${message} && git push -u origin topic 2>&1 | tail -5`],
@@ -518,8 +521,10 @@ describe('auto-approval plugin', () => {
         [String.raw`git diff "--out"put .git/config; git push`],
         ['git log -1 $UNSET--output=.git/config && git push'],
         ['git show "--$UNSET"output=.git/config && git push'],
-        ['git log "--out\\\nput=.git/config" && git push'],
-        ['git diff ?-output=* && git push'],
+        ['git log "--\\\noutput=.git/config" && git push'],
+        ['git diff ?-output=.git/config && git push'],
+        ['git diff *-output=.git/config && git push'],
+        ['git branch --show-current --no-show-current -M main && git push origin HEAD'],
         ['git push', '../other'],
       ]) {
         const { say, shell, requests } = await setup();
@@ -683,7 +688,7 @@ describe('auto-approval plugin', () => {
       await idle();
       await say('Open another PR.');
       assert.equal(await shell(create), true);
-      assert.match(requests[2].prompt, /approved the action:\n\[\]\n/);
+      assert.match(requests[2].prompt, /did not approve it:\n\[\]\n/);
     });
 
     it('tells the model about an action that the user approved', async () => {
@@ -832,9 +837,9 @@ describe('auto-approval plugin', () => {
       }
       assert.deepEqual(results, [true, false, false]);
       assert.equal(requests.length, 2);
-      assert.match(requests[1].prompt, /approved the action:\n\[\]\n/);
+      assert.match(requests[1].prompt, /did not approve it:\n\[\]\n/);
       await shell(create);
-      assert.match(requests[2].prompt, /approved the action:\n\[\{"action":\{"tool":"read".*"approved":false\}\]\n/);
+      assert.match(requests[2].prompt, /did not approve it:\n\[\{"action":\{"tool":"read".*"approved":false\}\]\n/);
     });
 
     it('has its own limit for one turn', async () => {

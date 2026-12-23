@@ -153,12 +153,17 @@ const parseShell = (text: string): string[][] | undefined => {
 
 /**
  * True for a companion command. `git log`, `git diff`, and `git show` can write any file with `--output`, such as the Git
- * configuration, so they cannot have that option or a word that the shell expands.
+ * configuration, so they cannot have that option or a word that the shell expands. `git branch --show-current` takes no
+ * other words, because `--no-show-current` turns it into a command that can rename the branch.
  */
 const isCompanion = (words: readonly string[]): boolean => {
   const command = words.join(' ');
   const mayWrite = words.some((word) => /[$*?\n]/.test(word) || word.replace(/["'\\]/g, '').startsWith('--ou'));
-  return COMPANION.test(command) && !(mayWrite && /^git (?:log|diff|show)\s/.test(command));
+  return (
+    COMPANION.test(command) &&
+    !(mayWrite && /^git (?:log|diff|show)\s/.test(command)) &&
+    !/^git branch --show-current\s/.test(command)
+  );
 };
 
 /**
@@ -277,7 +282,7 @@ CURRENT user messages, oldest first, as a JSON array. A later message overrides 
 ${toJson(current)}
 
 Actions that needed approval earlier in this turn, oldest first, as a JSON array. The agent wrote them. "approved" is
-true when you or the user approved the action:
+true when you or the user approved the action. Folder access is listed only when you did not approve it:
 ${toJson(judged)}
 
 The action to judge, as JSON. The agent wrote it. "input" is the complete tool call. "permission" and "patterns" tell
@@ -478,8 +483,6 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
   /** Approves a push that the user's messages requested, when it is a plain push of the current branch. */
   const judgePush = async (request: PermissionRequest, state: SessionState, signal: AbortSignal): Promise<boolean> => {
     const { sessionID, patterns } = request;
-    // The call can be one that did not show its push when it started, such as a skill that runs a command.
-    await useUpRequests(sessionID);
     const call = state.calls.get(request.callID);
     const args = call?.output.args;
     if (call?.tool !== 'bash' || !isRecord(args) || typeof args.command !== 'string') {
@@ -560,8 +563,10 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
     }
     const judgment = { requestID: request.id, key, action, isAccess, approved: false };
     state.judgments.push(judgment);
-    judgment.approved = await ask(prompt, sessionID, signal);
-    return judgment.approved;
+    const approved = await ask(prompt, sessionID, signal);
+    // The user can have approved the action in the meantime.
+    judgment.approved ||= approved;
+    return approved;
   };
 
   const answer = async (request: PermissionRequest): Promise<void> => {
@@ -574,6 +579,10 @@ const server: Plugin = async ({ client, directory }, options = {}) => {
       controller.abort();
     }, TIMEOUT_MS);
     try {
+      if (permission === 'bash' && patterns.some(mayPush)) {
+        // The call can be one that did not show its push when it started, such as a skill that runs a command.
+        await useUpRequests(sessionID);
+      }
       let judging: Promise<boolean>;
       if (permission === 'bash' && patterns.some((pattern) => ANY_PUSH.test(pattern))) {
         judging = judgePush(request, state, signal);
